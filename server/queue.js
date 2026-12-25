@@ -22,23 +22,40 @@ function safeUnlink(filePath) {
 }
 
 class VideoJobQueue extends EventEmitter {
-  constructor({ maxConcurrent = 1, uploadsDir, outputsDir, ttlMinutes = 60, getCapabilities }) {
+  constructor({ maxConcurrent = 1, uploadsDir, outputsDir, ttlMinutes = 60, getCapabilities, onJobStatus }) {
     super();
     this.maxConcurrent = Math.max(1, maxConcurrent);
     this.uploadsDir = uploadsDir;
     this.outputsDir = outputsDir;
     this.ttlMs = Math.max(5, ttlMinutes) * 60 * 1000;
     this.getCapabilities = getCapabilities;
+    this.onJobStatus = typeof onJobStatus === 'function' ? onJobStatus : null;
 
     this.jobs = new Map();
     this.pending = [];
     this.activeCount = 0;
   }
 
+  _notifyJobStatus(job) {
+    if (!this.onJobStatus) return;
+    try {
+      this.onJobStatus({
+        id: job.id,
+        ownerId: job.ownerId || null,
+        status: job.status,
+        createdAt: job.createdAt,
+        finishedAt: job.finishedAt,
+      });
+    } catch {
+      // Never break job lifecycle if persistence callback warns
+    }
+  }
+
   enqueue(jobData) {
     const now = Date.now();
     const job = {
       id: jobData.id,
+      ownerId: jobData.ownerId || null,
       originalName: jobData.originalName,
       downloadName: jobData.downloadName,
       inputPath: jobData.inputPath,
@@ -67,6 +84,7 @@ class VideoJobQueue extends EventEmitter {
     };
 
     this.jobs.set(job.id, job);
+    this._notifyJobStatus(job);
     this.pending.push(job.id);
     this.refreshQueuePositions();
     this.emitJob(job);
@@ -77,6 +95,10 @@ class VideoJobQueue extends EventEmitter {
   getJob(id) {
     const job = this.jobs.get(id);
     return job ? this.publicSnapshot(job) : null;
+  }
+
+  getJobInternal(id) {
+    return this.jobs.get(id) || null;
   }
 
   getOutputFile(id) {
@@ -225,6 +247,7 @@ class VideoJobQueue extends EventEmitter {
       job.etaSec = 0;
       job.finishedAt = Date.now();
       job.elapsedSec = Number(((job.finishedAt - job.startedAt) / 1000).toFixed(1));
+      this._notifyJobStatus(job);
       this.emitJob(job);
     } catch (err) {
       if (job.cancelled || err?.cancelled) {
@@ -244,6 +267,7 @@ class VideoJobQueue extends EventEmitter {
       job.elapsedSec = job.startedAt
         ? Number(((job.finishedAt - job.startedAt) / 1000).toFixed(1))
         : 0;
+      this._notifyJobStatus(job);
       this.emitJob(job);
     } finally {
       job.child = null;
@@ -276,6 +300,7 @@ class VideoJobQueue extends EventEmitter {
       job.finishedAt = Date.now();
       safeUnlink(job.inputPath);
       safeUnlink(job.outputPath);
+      this._notifyJobStatus(job);
       this.refreshQueuePositions();
       this.emitJob(job);
       return { ok: true, status: 'cancelled' };
@@ -330,7 +355,7 @@ class VideoJobQueue extends EventEmitter {
     job.cleanupTimer.unref?.();
   }
 
-  cleanupExpired() {
+  cleanupExpired({ aggressive = false } = {}) {
     const now = Date.now();
     let removedFiles = 0;
 
@@ -338,6 +363,10 @@ class VideoJobQueue extends EventEmitter {
       const isFinished = ['completed', 'failed', 'cancelled'].includes(job.status);
       const refTime = job.finishedAt || job.createdAt;
       if (isFinished && now - refTime > this.ttlMs) {
+        if (job.cleanupTimer) {
+          clearTimeout(job.cleanupTimer);
+          job.cleanupTimer = null;
+        }
         safeUnlink(job.inputPath);
         safeUnlink(job.outputPath);
         this.jobs.delete(id);
@@ -345,7 +374,8 @@ class VideoJobQueue extends EventEmitter {
       }
     }
 
-    // Also sweep orphaned files in tmp folders older than TTL
+    // Sweep orphaned files in tmp folders (on boot with aggressive=true, clear all stale files)
+    const maxAgeMs = aggressive ? 0 : this.ttlMs;
     for (const dir of [this.uploadsDir, this.outputsDir]) {
       try {
         const entries = fs.readdirSync(dir);
@@ -353,7 +383,7 @@ class VideoJobQueue extends EventEmitter {
           const full = path.join(dir, entry);
           try {
             const stat = fs.statSync(full);
-            if (stat.isFile() && now - stat.mtimeMs > this.ttlMs) {
+            if (stat.isFile() && (now - stat.mtimeMs >= maxAgeMs)) {
               fs.unlinkSync(full);
               removedFiles += 1;
             }

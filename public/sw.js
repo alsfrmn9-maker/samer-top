@@ -1,14 +1,15 @@
-/* Samer Top S 1.6.1 — Service Worker (Network-first for API/HTML, cache-bustable static assets) */
+/* Samer Top S 1.7.0 — Service Worker (Network-first for API/HTML, cache-bustable static assets) */
 const CACHE_PREFIX = 'samer-top-cache-';
-const CACHE_NAME = `${CACHE_PREFIX}s161-20261225-001`;
+const CACHE_NAME = `${CACHE_PREFIX}s170-20261225-001`;
+const ASSET_VERSION = 's170-20261225-001';
 
 const STATIC_ASSETS = [
-  '/styles.css',
-  '/app.js',
-  '/assets/hero.jpg?v=s161-20261225-001',
-  '/assets/preset60.jpg?v=s161-20261225-001',
-  '/assets/preset120.jpg?v=s161-20261225-001',
-  '/assets/preset_blend.jpg?v=s161-20261225-001',
+  `/styles.css?v=${ASSET_VERSION}`,
+  `/app.js?v=${ASSET_VERSION}`,
+  `/assets/hero.jpg?v=${ASSET_VERSION}`,
+  `/assets/preset60.jpg?v=${ASSET_VERSION}`,
+  `/assets/preset120.jpg?v=${ASSET_VERSION}`,
+  `/assets/preset_blend.jpg?v=${ASSET_VERSION}`,
 ];
 
 self.addEventListener('install', (event) => {

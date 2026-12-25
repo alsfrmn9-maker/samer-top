@@ -14,11 +14,15 @@ const {
   safeBaseName,
 } = require('./ffmpeg');
 const { VideoJobQueue } = require('./queue');
+const { CreditsStore, getClientIp } = require('./credits');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
 const RELEASE_FILE = path.join(DATA_DIR, 'release.json');
+const CREDITS_STORE_FILE = process.env.CREDITS_STORE_PATH
+  ? path.resolve(process.env.CREDITS_STORE_PATH)
+  : path.join(DATA_DIR, 'credits-store.json');
 const UPLOADS_DIR = path.join(ROOT_DIR, 'tmp', 'uploads');
 const OUTPUTS_DIR = path.join(ROOT_DIR, 'tmp', 'outputs');
 
@@ -28,7 +32,7 @@ for (const dir of [DATA_DIR, UPLOADS_DIR, OUTPUTS_DIR]) {
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
-const APP_VERSION = process.env.APP_VERSION || 'S 1.6.1';
+const APP_VERSION = process.env.APP_VERSION || 'S 1.7.0';
 const RAW_MAX_UPLOAD = process.env.MAX_UPLOAD_MB || process.env.MAX_FILE_SIZE_MB || '1024';
 const MAX_UPLOAD_MB = Math.max(10, parseInt(RAW_MAX_UPLOAD, 10) || 1024);
 const MAX_FILE_SIZE_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
@@ -58,7 +62,7 @@ function readReleaseInfo() {
     return {
       appName: parsed.appName || 'سامر توب',
       latestVersion: parsed.latestVersion || APP_VERSION,
-      buildHash: parsed.buildHash || 's161-default',
+      buildHash: parsed.buildHash || 's170-default',
       notes: parsed.notes || '',
       releasedAt: parsed.releasedAt || new Date().toISOString(),
     };
@@ -66,8 +70,8 @@ function readReleaseInfo() {
     const fallback = {
       appName: 'سامر توب',
       latestVersion: APP_VERSION,
-      buildHash: `s161-${Date.now()}`,
-      notes: 'الإصدار الافتراضي لسامر توب',
+      buildHash: `s170-${Date.now()}`,
+      notes: 'شكراً لاستخدامكم موقعنا؛ يتم تحديثه بشكل دوري لضمان استقراره. تواصلوا معنا لحل مشاكلكم جميعاً.',
       releasedAt: new Date().toISOString(),
     };
     try {
@@ -95,17 +99,23 @@ let capabilities = {
   hwAccel: { enabled: false, available: false, encoder: 'libx264', label: 'CPU (libx264)', fallbackActive: false },
 };
 
+const credits = new CreditsStore({ storePath: CREDITS_STORE_FILE });
+
 const queue = new VideoJobQueue({
   maxConcurrent: MAX_CONCURRENT_JOBS,
   uploadsDir: UPLOADS_DIR,
   outputsDir: OUTPUTS_DIR,
   ttlMinutes: FILE_TTL_MINUTES,
   getCapabilities: () => capabilities,
+  onJobStatus: (snapshot) => {
+    credits.recordJobStatus(snapshot);
+  },
 });
 
-// Automatic background cleanup of expired files
+// Automatic background cleanup of expired files & stale rate-limit windows
 setInterval(() => {
   const cleaned = queue.cleanupExpired();
+  credits.pruneOldData();
   if (cleaned > 0) {
     console.log(`[cleanup] removed ${cleaned} expired temp item(s)`);
   }
@@ -139,6 +149,7 @@ const upload = multer({
 
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
 
 // Security headers
@@ -253,12 +264,175 @@ app.post('/api/admin/release', (req, res) => {
   }
 });
 
+// ---------- Credits & Activation Codes API ----------
+
+// Get current session credits, free daily attempts, subscription state & next Baghdad 03:00 reset
+app.get('/api/credits/status', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const userId = credits.resolveSession(req, res);
+  const status = credits.getStatus(userId);
+  res.json({ ok: true, ...status });
+});
+
+// Redeem an activation code and bind points atomically to the user's session
+app.post('/api/credits/redeem', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const userId = credits.resolveSession(req, res);
+  const rawCode = req.body?.code;
+  const result = credits.redeemCode(userId, rawCode, getClientIp(req));
+  const { httpStatus, ...payload } = result;
+  res.status(httpStatus).json(payload);
+});
+
+// Atomically deduct 3 points (or 1 free daily attempt for regular users) ONLY after job succeeds
+app.post('/api/credits/consume', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const userId = credits.resolveSession(req, res);
+  const jobId = req.body?.jobId;
+  const liveJob = jobId ? queue.getJobInternal(String(jobId).trim()) : null;
+  const result = credits.consumeForJob(userId, jobId, liveJob);
+  const { httpStatus, ...payload } = result;
+  res.status(httpStatus).json(payload);
+});
+
+// Admin: inspect/list all activation codes (protected by ADMIN_TOKEN)
+app.get('/api/admin/codes', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!verifyAdminToken(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: 'غير مصرح. تأكد من إرسال مفتاح ADMIN_TOKEN الصحيح.',
+    });
+  }
+  const filter = String(req.query.filter || 'all').toLowerCase();
+  const data = credits.listCodes({ filter });
+  res.json({ ok: true, ...data });
+});
+
+// Admin: inspect a single activation code by id, hash, or plaintext code
+app.get('/api/admin/codes/:identifier', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!verifyAdminToken(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: 'غير مصرح. تأكد من إرسال مفتاح ADMIN_TOKEN الصحيح.',
+    });
+  }
+  const entry = credits.inspectCode(req.params.identifier);
+  if (!entry) {
+    return res.status(404).json({ ok: false, error: 'الكود غير موجود.' });
+  }
+  res.json({ ok: true, code: entry });
+});
+
+// Admin: add one or multiple activation codes (stored hashed)
+app.post('/api/admin/codes', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!verifyAdminToken(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: 'غير مصرح. تأكد من إرسال مفتاح ADMIN_TOKEN الصحيح.',
+    });
+  }
+
+  let items = [];
+  if (Array.isArray(req.body?.codes)) {
+    const defaultPoints = req.body?.points;
+    const defaultBatch = req.body?.batch;
+    const defaultNote = req.body?.note;
+    items = req.body.codes.map((entry) => {
+      if (typeof entry === 'string') {
+        return { code: entry, points: defaultPoints, batch: defaultBatch, note: defaultNote };
+      }
+      return {
+        code: entry?.code,
+        points: entry?.points ?? defaultPoints,
+        batch: entry?.batch ?? defaultBatch,
+        note: entry?.note ?? defaultNote,
+      };
+    });
+  } else if (req.body?.code) {
+    items = [{
+      code: req.body.code,
+      points: req.body.points,
+      batch: req.body.batch,
+      note: req.body.note,
+    }];
+  }
+
+  if (items.length === 0) {
+    return res.status(400).json({
+      ok: false,
+      error: 'يرجى إرسال code وpoints أو مصفوفة codes لإضافة الأكواد.',
+    });
+  }
+
+  const result = credits.addCodes(items);
+  res.status(result.added.length > 0 ? 201 : 400).json({
+    ok: result.added.length > 0,
+    addedCount: result.added.length,
+    skippedCount: result.skipped.length,
+    added: result.added,
+    skipped: result.skipped,
+  });
+});
+
+// Admin: disable a code via POST body ({ code } or { id })
+app.post('/api/admin/codes/disable', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!verifyAdminToken(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: 'غير مصرح. تأكد من إرسال مفتاح ADMIN_TOKEN الصحيح.',
+    });
+  }
+  const identifier = req.body?.code || req.body?.id || req.body?.hash;
+  if (!identifier) {
+    return res.status(400).json({ ok: false, error: 'يرجى تحديد code أو id لتعطيل الكود.' });
+  }
+  const updated = credits.setCodeActive(identifier, false);
+  if (!updated) {
+    return res.status(404).json({ ok: false, error: 'الكود غير موجود.' });
+  }
+  res.json({ ok: true, code: updated });
+});
+
+// Admin: enable or disable a specific activation code
+app.patch('/api/admin/codes/:identifier', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!verifyAdminToken(req)) {
+    return res.status(401).json({
+      ok: false,
+      error: 'غير مصرح. تأكد من إرسال مفتاح ADMIN_TOKEN الصحيح.',
+    });
+  }
+  if (typeof req.body?.active !== 'boolean') {
+    return res.status(400).json({ ok: false, error: 'يرجى تمرير active بالقيمة true أو false.' });
+  }
+  const updated = credits.setCodeActive(req.params.identifier, req.body.active);
+  if (!updated) {
+    return res.status(404).json({ ok: false, error: 'الكود غير موجود.' });
+  }
+  res.json({ ok: true, code: updated });
+});
+
 // Create processing job
 app.post('/api/jobs', (req, res) => {
   if (!capabilities.ffmpegReady || !capabilities.ffprobeReady) {
     return res.status(503).json({
       ok: false,
       error: 'المحرك غير جاهز على السيرفر حالياً. يرجى المحاولة بعد قليل.',
+    });
+  }
+
+  // Resolve user session & check quota BEFORE accepting large upload (never deducts until completion)
+  const userId = credits.resolveSession(req, res);
+  const quota = credits.canStartJob(userId);
+  if (!quota.allowed) {
+    return res.status(402).json({
+      ok: false,
+      error: 'انتهت المحاولات المجانية اليومية (3 يومياً) ولا يوجد رصيد كافٍ. فعّل كود اشتراك للمتابعة أو انتظر التجديد الساعة 03:00 فجراً بتوقيت بغداد.',
+      creditsStatus: quota.status,
     });
   }
 
@@ -308,6 +482,7 @@ app.post('/api/jobs', (req, res) => {
 
     const job = queue.enqueue({
       id: jobId,
+      ownerId: userId,
       originalName,
       downloadName,
       inputPath: req.file.path,
@@ -531,7 +706,10 @@ app.use((err, _req, res, _next) => {
 });
 
 async function bootstrap() {
+  const startupCleaned = queue.cleanupExpired({ aggressive: true });
+  credits.pruneOldData();
   capabilities = await detectCapabilities();
+  const codeSummary = credits.listCodes().summary;
   const server = app.listen(PORT, HOST, () => {
     const release = readReleaseInfo();
     console.log('===============================================');
@@ -541,6 +719,7 @@ async function bootstrap() {
     console.log(`  FFmpeg: ${capabilities.ffmpegReady ? capabilities.ffmpegVersion : 'NOT READY'}`);
     console.log(`  Encoder: ${capabilities.hwAccel.label} | نوى ${capabilities.threads}`);
     console.log(`  Upload Limit: ${MAX_UPLOAD_LABEL} (${MAX_UPLOAD_MB}MB) | Queue Max: ${MAX_CONCURRENT_JOBS}`);
+    console.log(`  Credits Store: ${codeSummary.available}/${codeSummary.total} available | Startup Cleanup: ${startupCleaned}`);
     console.log('===============================================');
   });
 

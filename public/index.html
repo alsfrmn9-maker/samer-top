@@ -3,22 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>سامر توب (Samer Top) S 1.6.1 — معالجة وضغط الفيديو الاحترافية بـ FFmpeg</title>
-  <meta name="description" content="منصة سامر توب الإصدار S 1.6.1 لمعالجة وضغط وتحويل الفيديو عبر FFmpeg بسرعة عالية وجودة 60 و120 فريم مع تنعيم tmix ومقارنة قبل وبعد." />
-  <meta name="theme-color" content="#070b12" />
+  <title>سامر توب (Samer Top) S 1.7.0 — معالجة وضغط الفيديو</title>
+  <meta name="description" content="منصة سامر توب الإصدار S 1.7.0 لمعالجة وضغط الفيديو بسرعة وسهولة وجودة 60 و120 فريم مع معاينة قبل وبعد." />
+  <meta name="theme-color" content="#060a11" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css?v=s161-20261225-001" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css?v=s170-20261225-001" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true">
+    <div class="ambient-stars"></div>
     <div class="ambient-orb orb-cyan"></div>
     <div class="ambient-orb orb-mint"></div>
     <div class="ambient-orb orb-deep"></div>
   </div>
 
-  <!-- Top Header -->
+  <!-- Top Header (no "تحديث" button) -->
   <header class="site-header" id="siteHeader">
     <div class="container header-inner">
       <a href="#top" class="brand" id="brandLink" aria-label="سامر توب الرئيسية">
@@ -36,28 +37,19 @@
         </div>
         <div class="brand-text">
           <span class="brand-name">سامر توب</span>
-          <span class="brand-version mono" id="clientVersionBadge">S 1.6.1</span>
+          <span class="brand-version mono" id="clientVersionBadge">S 1.7.0</span>
         </div>
       </a>
 
       <!-- Header Utility Actions -->
       <nav class="header-actions" aria-label="أدوات سريعة">
         <!-- Help (?) -->
-        <button type="button" class="icon-btn" id="helpBtn" title="دليل الشرح والمساعدة" aria-label="دليل الشرح والمساعدة">
+        <button type="button" class="icon-btn" id="helpBtn" title="طريقة الاستخدام" aria-label="طريقة الاستخدام">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"></circle>
             <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
             <line x1="12" y1="17" x2="12.01" y2="17"></line>
           </svg>
-        </button>
-
-        <!-- Live Update Button next to (?) -->
-        <button type="button" class="update-btn" id="checkUpdateBtn" title="التحقق من وجود تحديث مباشر">
-          <svg class="update-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path>
-            <polyline points="21 3 21 8 16 8"></polyline>
-          </svg>
-          <span id="checkUpdateLabel">تحديث</span>
         </button>
 
         <!-- WhatsApp -->
@@ -66,6 +58,13 @@
             <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.12c-.24.68-1.41 1.3-1.94 1.38-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.93-4.37-.14-.19-1.18-1.57-1.18-2.99s.75-2.12 1.01-2.41c.26-.29.58-.36.77-.36h.55c.18 0 .42-.07.65.49.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.13.58.17.29.74 1.22 1.59 1.98 1.09.97 2.01 1.27 2.3 1.42.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.38-.24.65-.14.26.1 1.68.79 1.97.94.29.14.48.22.55.34.07.12.07.7-.17 1.38z"/>
           </svg>
           <span class="wa-number mono" dir="ltr">+96407519350835</span>
+        </a>
+
+        <!-- Telegram -->
+        <a href="https://t.me/SAMER5173" target="_blank" rel="noopener noreferrer" class="icon-btn telegram-btn" id="headerTelegramLink" title="تليجرام @SAMER5173" aria-label="حساب تليجرام @SAMER5173">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+          </svg>
         </a>
 
         <!-- TikTok -->
@@ -80,68 +79,101 @@
 
   <main id="top" class="main-content">
     <div class="container">
-      <!-- Live Status Bar -->
+      <!-- Post-update Notice Banner -->
+      <div class="notice-banner glass-surface" id="noticeBanner" role="status">
+        <span class="notice-dot" aria-hidden="true"></span>
+        <p class="notice-text">شكراً لاستخدامكم موقعنا؛ يتم تحديثه بشكل دوري لضمان استقراره. تواصلوا معنا لحل مشاكلكم جميعاً.</p>
+      </div>
+
+      <!-- Compact Live Status Strip -->
       <div class="status-strip glass-surface" id="statusStrip" aria-live="polite">
         <div class="status-items">
           <span class="status-chip" id="serverStatusChip">
             <span class="status-dot dot-pending"></span>
-            <span id="serverStatusText">جارٍ فحص السيرفر...</span>
+            <span id="serverStatusText">جارٍ التحقق...</span>
           </span>
-          <span class="status-chip" id="ffmpegStatusChip">
+          <span class="status-chip" id="engineStatusChip">
             <span class="status-dot dot-pending"></span>
-            <span id="ffmpegStatusText">FFmpeg Checking</span>
+            <span id="engineStatusText">حالة الخدمة</span>
           </span>
-          <span class="status-chip mono" id="encoderStatusChip">CPU / libx264</span>
-          <span class="status-chip" id="maxSizeChip">الحد الأقصى: <strong class="mono" id="maxSizeValue">500MB</strong></span>
+          <span class="status-chip" id="maxSizeChip">الحد الأقصى: <strong class="mono" id="maxSizeValue">1GB</strong></span>
         </div>
-        <div class="status-queue" id="queueStatusText">الطابور: جاهز</div>
+        <div class="status-queue" id="queueStatusText">جاهز للاستخدام</div>
       </div>
 
-      <!-- Hero Section -->
+      <!-- Compact Cosmic Hero -->
       <section class="hero-section">
         <div class="hero-copy">
-          <h1 class="hero-title">محرك <span class="accent-solid">سامر توب</span> الاحترافي لضغط ورفع فريمات الفيديو</h1>
-          <p class="hero-subtitle">
-            حوّل مقاطعك إلى 60 أو 120 فريم فائقة السلاسة بألوان <span class="mono">BT.709</span> دقيقة وحدّة متوازنة جاهزة لتيك توك ومنصات التواصل — بمعالجة حقيقية على السيرفر عبر <span class="mono">FFmpeg</span> دون تعليق أو فقدان الجودة.
-          </p>
+          <h1 class="hero-title">منصة <span class="accent-solid">سامر توب</span> لضغط ورفع سلاسة الفيديو</h1>
           <div class="hero-cta-row">
-            <button type="button" class="btn-primary btn-lg" id="heroStartBtn">
+            <button type="button" class="btn-primary" id="heroStartBtn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                 <polyline points="17 8 12 3 7 8"></polyline>
                 <line x1="12" y1="3" x2="12" y2="15"></line>
               </svg>
-              <span>ابدأ ضغط وتحويل الفيديو</span>
+              <span>ابدأ ضغط الفيديو</span>
             </button>
+            <a href="https://t.me/SAMER5173" target="_blank" rel="noopener noreferrer" class="btn-ghost" id="heroTelegramBtn">
+              <span>تليجرام:</span>
+              <span class="mono" dir="ltr">@SAMER5173</span>
+            </a>
             <a href="https://wa.me/9647519350835" target="_blank" rel="noopener noreferrer" class="btn-ghost" id="heroSupportBtn">
-              <span>دعم فني مباشر:</span>
+              <span>واتساب:</span>
               <span class="mono" dir="ltr">+96407519350835</span>
             </a>
-          </div>
-          <div class="hero-specs-row">
-            <div class="spec-item">
-              <span class="spec-value mono">60 / 120 FPS</span>
-              <span class="spec-label">تنعيم فريمات حقيقي</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-value mono">tmix + unsharp</span>
-              <span class="spec-label">دمج حركة وحدّة نقية</span>
-            </div>
-            <div class="spec-item">
-              <span class="spec-value mono">BT.709</span>
-              <span class="spec-label">ألوان قياسية لتيك توك</span>
-            </div>
           </div>
         </div>
 
         <div class="hero-visual glass-surface">
-          <img src="/assets/hero.jpg?v=s161-20261225-001" alt="معاينة توضيحية لسلاسة الحركة والإضاءة في سامر توب" class="hero-image" />
+          <img src="/assets/hero.jpg?v=s170-20261225-001" alt="سامر توب" class="hero-image" />
           <div class="hero-image-overlay">
             <div class="overlay-badge">
-              <span class="mono">S 1.6.1</span>
-              <span>جودة سينمائية فائقة</span>
+              <span class="mono">S 1.7.0</span>
+              <span>سلاسة وجودة عالية</span>
             </div>
-            <div class="overlay-caption">سلاسة حركة حقيقية بدون تقطيع • متوافق مع iOS وAndroid وتيك توك</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Activation Code & Credits Panel -->
+      <section class="credits-section" aria-label="الرصيد وكود التفعيل">
+        <div class="glass-card credits-card">
+          <div class="credits-layout">
+            <div class="credits-stats">
+              <div class="credit-stat">
+                <span class="credit-stat-label">حالة الاشتراك</span>
+                <span class="sub-badge sub-free" id="subscriptionBadge">جارٍ التحقق...</span>
+              </div>
+              <div class="credit-stat">
+                <span class="credit-stat-label">الرصيد الحالي</span>
+                <span class="credit-stat-value mono" id="creditsBalanceValue">0</span>
+                <span class="credit-stat-sub">3 نقاط لكل ضغطة</span>
+              </div>
+              <div class="credit-stat">
+                <span class="credit-stat-label">المحاولات المجانية</span>
+                <span class="credit-stat-value mono" dir="ltr" id="freeRemainingValue">3 / 3</span>
+                <span class="credit-stat-sub" id="nextResetText">تتجدد 03:00 فجراً (بغداد)</span>
+              </div>
+            </div>
+
+            <form class="redeem-form" id="redeemForm" autocomplete="off">
+              <label for="activationCodeInput" class="redeem-label">كود التفعيل</label>
+              <div class="redeem-input-row">
+                <input
+                  type="text"
+                  id="activationCodeInput"
+                  class="redeem-input mono"
+                  dir="ltr"
+                  placeholder="SAMER-50-XXXX-XXXX"
+                  maxlength="40"
+                  spellcheck="false"
+                  aria-label="أدخل كود التفعيل"
+                />
+                <button type="submit" class="btn-primary btn-sm redeem-btn" id="redeemSubmitBtn">تفعيل</button>
+              </div>
+              <p class="redeem-feedback hidden" id="redeemFeedback" role="status"></p>
+            </form>
           </div>
         </div>
       </section>
@@ -155,7 +187,7 @@
             <div class="glass-card upload-card">
               <div class="card-head">
                 <h2>1. اختيار الفيديو</h2>
-                <span class="card-hint mono" id="uploadLimitHint">حتى 500MB • MP4, MOV, MKV, WebM</span>
+                <span class="card-hint mono" id="uploadLimitHint">حتى 1GB • MP4, MOV, MKV</span>
               </div>
 
               <input type="file" id="videoFileInput" accept="video/*,.mp4,.mov,.mkv,.webm,.avi,.m4v" hidden />
@@ -167,8 +199,7 @@
                     <path d="M10 9l5 3-5 3V9z"></path>
                   </svg>
                 </div>
-                <p class="drop-zone-title" id="dropZoneTitle">اسحب وأفلت الفيديو هنا أو اضغط للاختيار من جهازك</p>
-                <p class="drop-zone-sub" id="dropZoneSub">يتم التحقق من الصيغة والحجم تلقائياً قبل الرفع إلى السيرفر</p>
+                <p class="drop-zone-title" id="dropZoneTitle">اسحب وأفلت الفيديو هنا أو اضغط للاختيار</p>
                 <button type="button" class="btn-secondary btn-sm" id="browseFileBtn">تصفح ملفات الجهاز</button>
               </div>
 
@@ -196,7 +227,7 @@
                   </div>
                   <div class="meta-box">
                     <span class="meta-label">الفريمات</span>
-                    <span class="meta-value mono" id="metaFps">سيُفحص بالسيرفر</span>
+                    <span class="meta-value mono" id="metaFps">—</span>
                   </div>
                 </div>
               </div>
@@ -205,69 +236,66 @@
             <!-- Presets Card -->
             <div class="glass-card presets-card">
               <div class="card-head">
-                <h2>2. وضع المعالجة (FFmpeg Preset)</h2>
-                <span class="card-hint">اختر القالب الأنسب لمقطعك</span>
+                <h2>2. اختيار الإعدادات</h2>
+                <span class="card-hint">اختر الوضع المناسب</span>
               </div>
 
-              <div class="presets-grid" role="radiogroup" aria-label="اختيار قالب المعالجة">
+              <div class="presets-grid" role="radiogroup" aria-label="اختيار وضع المعالجة">
                 <button type="button" class="preset-card active" data-preset="fps60" id="presetFps60" aria-checked="true" role="radio">
                   <div class="preset-media">
-                    <img src="/assets/preset60.jpg?v=s161-20261225-001" alt="قالب 60 فريم" loading="lazy" />
+                    <img src="/assets/preset60.jpg?v=s170-20261225-001" alt="60 فريم" loading="lazy" />
                     <span class="preset-tag tag-recommended">موصى به</span>
                   </div>
                   <div class="preset-body">
                     <div class="preset-title-row">
-                      <h3>60 فريم (موصى به)</h3>
-                      <span class="mono preset-fps-pill">60 FPS</span>
+                      <h3>60 فريم</h3>
+                      <span class="mono preset-fps-pill" dir="ltr">60 FPS</span>
                     </div>
-                    <p>التوازن المثالي لتيك توك: حدّة واضحة <span class="mono">unsharp 0.4</span> وضغط <span class="mono">CRF 19</span>.</p>
                   </div>
                 </button>
 
                 <button type="button" class="preset-card" data-preset="fps120" id="presetFps120" aria-checked="false" role="radio">
                   <div class="preset-media">
-                    <img src="/assets/preset120.jpg?v=s161-20261225-001" alt="قالب 120 فريم" loading="lazy" />
-                    <span class="preset-tag">الأساسي</span>
+                    <img src="/assets/preset120.jpg?v=s170-20261225-001" alt="120 فريم" loading="lazy" />
+                    <span class="preset-tag">سلاسة عالية</span>
                   </div>
                   <div class="preset-body">
                     <div class="preset-title-row">
-                      <h3>120 فريم (الأساسي)</h3>
-                      <span class="mono preset-fps-pill">120 FPS</span>
+                      <h3>120 فريم</h3>
+                      <span class="mono preset-fps-pill" dir="ltr">120 FPS</span>
                     </div>
-                    <p>أعلى سلاسة وأسرع ترميز <span class="mono">ultrafast</span> مع <span class="mono">CRF 22</span> وحجم متوازن.</p>
                   </div>
                 </button>
 
                 <button type="button" class="preset-card" data-preset="fps120_blend" id="presetFps120Blend" aria-checked="false" role="radio">
                   <div class="preset-media">
-                    <img src="/assets/preset_blend.jpg?v=s161-20261225-001" alt="قالب 120 فريم مع تنعيم وحدّة" loading="lazy" />
-                    <span class="preset-tag tag-blend">tmix</span>
+                    <img src="/assets/preset_blend.jpg?v=s170-20261225-001" alt="120 فريم ناعم" loading="lazy" />
+                    <span class="preset-tag tag-blend">تنعيم</span>
                   </div>
                   <div class="preset-body">
                     <div class="preset-title-row">
-                      <h3>120 فريم مع تنعيم وحدّة</h3>
-                      <span class="mono preset-fps-pill">tmix 1 2 1</span>
+                      <h3>120 فريم ناعم</h3>
+                      <span class="mono preset-fps-pill" dir="ltr">120 FPS+</span>
                     </div>
-                    <p>دمج إطارات سينمائي <span class="mono">tmix</span> لتنعيم الحركة مع حدّة <span class="mono">0.35</span>.</p>
                   </div>
                 </button>
               </div>
             </div>
 
-            <!-- Audio Sync & Quick Trim -->
+            <!-- Controls Card -->
             <div class="glass-card options-card">
               <div class="card-head">
-                <h2>3. مزامنة الصوت والقص السريع</h2>
+                <h2>3. الصوت والقص</h2>
               </div>
 
               <div class="options-split">
                 <!-- Audio Sync -->
                 <div class="option-group">
-                  <label class="group-label">معالجة الصوت</label>
+                  <label class="group-label">الصوت</label>
                   <div class="segmented" role="group" aria-label="خيارات الصوت">
                     <button type="button" class="seg-btn active" data-audio="keep" id="audioKeepBtn">إبقاء الصوت</button>
-                    <button type="button" class="seg-btn" data-audio="mute" id="audioMuteBtn">كتم <bdi dir="ltr" class="mono">(-an)</bdi></button>
-                    <button type="button" class="seg-btn" data-audio="offset" id="audioOffsetBtn">إزاحة <bdi dir="ltr" class="mono">-itsoffset</bdi></button>
+                    <button type="button" class="seg-btn" data-audio="mute" id="audioMuteBtn">كتم الصوت</button>
+                    <button type="button" class="seg-btn" data-audio="offset" id="audioOffsetBtn">إزاحة الصوت</button>
                   </div>
 
                   <div class="offset-control hidden" id="audioOffsetControl">
@@ -279,14 +307,13 @@
                       <input type="range" id="audioOffsetRange" min="-2" max="2" step="0.05" value="0" />
                       <input type="number" id="audioOffsetNumber" min="-10" max="10" step="0.05" value="0" class="num-input mono" />
                     </div>
-                    <p class="field-help">قيمة موجبة تؤخّر الصوت، وقيمة سالبة تقدّمه لتطابق الصورة.</p>
                   </div>
                 </div>
 
                 <!-- Quick Trim -->
                 <div class="option-group">
                   <div class="group-label-row">
-                    <label class="group-label" for="trimEnabledToggle">قص سريع <bdi dir="ltr" class="mono">(-ss / -t)</bdi></label>
+                    <label class="group-label" for="trimEnabledToggle">قص الفيديو</label>
                     <label class="switch">
                       <input type="checkbox" id="trimEnabledToggle" />
                       <span class="switch-slider"></span>
@@ -294,27 +321,27 @@
                   </div>
 
                   <div class="trim-quick-actions">
-                    <button type="button" class="chip-btn" id="quickTrim10Btn">تجربة أول 10 ثوانٍ</button>
+                    <button type="button" class="chip-btn" id="quickTrim10Btn">أول 10 ثوانٍ</button>
                     <button type="button" class="chip-btn" id="quickTrimClearBtn">الفيديو كامل</button>
                   </div>
 
                   <div class="trim-inputs hidden" id="trimInputs">
                     <div class="input-field">
-                      <label for="trimStartInput">البداية (ثانية -ss)</label>
+                      <label for="trimStartInput">البداية (ثانية)</label>
                       <input type="number" id="trimStartInput" min="0" step="0.5" value="0" class="num-input mono" />
                     </div>
                     <div class="input-field">
-                      <label for="trimDurationInput">المدة (ثانية -t)</label>
+                      <label for="trimDurationInput">المدة (ثانية)</label>
                       <input type="number" id="trimDurationInput" min="0.5" step="0.5" value="10" class="num-input mono" />
                     </div>
                   </div>
                 </div>
               </div>
 
-              <!-- Collapsible Advanced Settings -->
+              <!-- Collapsible Simple Extra Settings -->
               <details class="advanced-details" id="advancedDetails">
                 <summary class="advanced-summary">
-                  <span>إعدادات متقدمة (CRF، التنعيم، +faststart، سرعة الحركة)</span>
+                  <span>خيارات إضافية</span>
                   <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="6 9 12 15 18 9"></polyline>
                   </svg>
@@ -323,28 +350,26 @@
                   <div class="adv-grid">
                     <div class="adv-item">
                       <div class="range-head">
-                        <label for="crfRange">جودة الضغط (<span class="mono">CRF</span>)</label>
+                        <label for="crfRange">مستوى الضغط</label>
                         <span class="mono" id="crfValue">19</span>
                       </div>
                       <input type="range" id="crfRange" min="14" max="32" step="1" value="19" />
-                      <span class="field-help">الأقل = جودة أعلى وحجم أكبر (19 إلى 23 مثالي لتيك توك).</span>
                     </div>
 
                     <div class="adv-item">
                       <div class="range-head">
-                        <label for="itsscaleSelect">معامل التبطيء (<span class="mono">-itsscale</span>)</label>
+                        <label for="itsscaleSelect">سرعة الحركة</label>
                         <span class="mono" id="itsscaleBadge">2x</span>
                       </div>
-                      <select id="itsscaleSelect" class="select-input mono">
-                        <option value="2" selected>2 (الافتراضي — بطء سينمائي 2x)</option>
-                        <option value="1">1 (السرعة الأصلية 1x)</option>
-                        <option value="1.5">1.5 (بطء خفيف 1.5x)</option>
+                      <select id="itsscaleSelect" class="select-input">
+                        <option value="2" selected>بطيء ناعم (2x)</option>
+                        <option value="1">السرعة الأصلية (1x)</option>
+                        <option value="1.5">بطيء خفيف (1.5x)</option>
                       </select>
-                      <span class="field-help">الأوامر الافتراضية تستخدم <span class="mono">-itsscale 2</span> لحركة ناعمة.</span>
                     </div>
 
                     <label class="toggle-row">
-                      <span>تنعيم الحركة بفلتر <span class="mono">tmix (1 2 1)</span></span>
+                      <span>تنعيم الحركة</span>
                       <span class="switch">
                         <input type="checkbox" id="tmixToggle" />
                         <span class="switch-slider"></span>
@@ -352,23 +377,23 @@
                     </label>
 
                     <label class="toggle-row">
-                      <span>تحسين التشغيل المباشر <span class="mono">+faststart</span></span>
+                      <span>تشغيل سريع على الويب</span>
                       <span class="switch">
                         <input type="checkbox" id="faststartToggle" checked />
                         <span class="switch-slider"></span>
                       </span>
                     </label>
                   </div>
-
-                  <div class="cmd-preview-box">
-                    <div class="cmd-preview-head">
-                      <span>معاينة أمر FFmpeg</span>
-                      <button type="button" class="btn-mini" id="copyCmdBtn">نسخ الأمر</button>
-                    </div>
-                    <pre class="cmd-preview mono" dir="ltr" id="cmdPreviewText"></pre>
-                  </div>
                 </div>
               </details>
+
+              <!-- FFmpeg Command Preview Header ONLY with "نسخ الأمر" button (no command text shown below) -->
+              <div class="cmd-preview-box">
+                <div class="cmd-preview-head">
+                  <span>معاينة أمر FFmpeg</span>
+                  <button type="button" class="btn-mini" id="copyCmdBtn">نسخ الأمر</button>
+                </div>
+              </div>
 
               <!-- Primary Action Button -->
               <div class="action-bar">
@@ -387,19 +412,19 @@
             <!-- Idle Visual / Progress Card -->
             <div class="glass-card progress-card" id="progressCard">
               <div class="card-head">
-                <h2>حالة المعالجة المباشرة</h2>
+                <h2>حالة المعالجة</h2>
                 <span class="mono timer-pill" id="elapsedTimer">00:00</span>
               </div>
 
               <!-- Idle state -->
               <div class="idle-state" id="idleState">
                 <div class="idle-visual-wrap">
-                  <img src="/assets/preset120.jpg?v=s161-20261225-001" alt="جاهز لمعالجة الفيديو" class="idle-visual" />
+                  <img src="/assets/preset120.jpg?v=s170-20261225-001" alt="جاهز للبدء" class="idle-visual" />
                   <div class="idle-overlay">
-                    <span class="mono">FFMPEG ENGINE READY</span>
+                    <span>جاهز للمعالجة</span>
                   </div>
                 </div>
-                <p class="idle-text">اختر مقطع الفيديو من جهازك واضغط زر البدء لمتابعة الرفع، الفحص عبر <span class="mono">ffprobe</span>، والمعالجة المباشرة هنا لحظة بلحظة.</p>
+                <p class="idle-text">اختر الفيديو ثم اضغط زر البدء لمتابعة التقدم وتحميل النتيجة هنا.</p>
               </div>
 
               <!-- Active progress state -->
@@ -411,7 +436,7 @@
                   </div>
                   <div class="stage-step" id="stageProbe">
                     <span class="step-num mono">2</span>
-                    <span>الفحص</span>
+                    <span>التجهيز</span>
                   </div>
                   <div class="stage-step" id="stageEncode">
                     <span class="step-num mono">3</span>
@@ -419,7 +444,7 @@
                   </div>
                   <div class="stage-step" id="stageDone">
                     <span class="step-num mono">4</span>
-                    <span>الرابط</span>
+                    <span>النتيجة</span>
                   </div>
                 </div>
 
@@ -434,15 +459,15 @@
 
                 <div class="live-metrics">
                   <div class="metric-box">
-                    <span class="metric-label">سرعة المعالجة</span>
+                    <span class="metric-label">السرعة</span>
                     <span class="metric-val mono" id="metricSpeed">—</span>
                   </div>
                   <div class="metric-box">
-                    <span class="metric-label">معدل الترميز</span>
+                    <span class="metric-label">المعدل</span>
                     <span class="metric-val mono" id="metricFps">—</span>
                   </div>
                   <div class="metric-box">
-                    <span class="metric-label">الوقت المتبقي</span>
+                    <span class="metric-label">المتبقي</span>
                     <span class="metric-val mono" id="metricEta">—</span>
                   </div>
                 </div>
@@ -461,14 +486,14 @@
               <div class="error-state hidden" id="errorState" role="alert">
                 <div class="error-icon" aria-hidden="true">!</div>
                 <p id="errorMessageText">حدث خطأ أثناء المعالجة.</p>
-                <button type="button" class="btn-secondary btn-sm" id="dismissErrorBtn">حسناً، حاول مجدداً</button>
+                <button type="button" class="btn-secondary btn-sm" id="dismissErrorBtn">حاول مجدداً</button>
               </div>
             </div>
 
             <!-- Result & Before/After Preview Card -->
             <div class="glass-card result-card hidden" id="resultCard">
               <div class="card-head">
-                <h2>المعاينة والنتيجة (Before / After)</h2>
+                <h2>المعاينة والنتيجة</h2>
                 <div class="view-mode-toggle">
                   <button type="button" class="mini-tab active" data-view="slider" id="viewSliderBtn">منزلق</button>
                   <button type="button" class="mini-tab" data-view="side" id="viewSideBtn">جنب لجنب</button>
@@ -479,11 +504,11 @@
               <div class="compare-stage" id="compareSliderStage">
                 <div class="compare-layer compare-after">
                   <video id="afterVideo" playsinline muted loop preload="metadata"></video>
-                  <span class="compare-badge badge-after mono">AFTER • بعد</span>
+                  <span class="compare-badge badge-after">بعد</span>
                 </div>
                 <div class="compare-layer compare-before" id="beforeOverlay">
                   <video id="beforeVideo" playsinline muted loop preload="metadata"></video>
-                  <span class="compare-badge badge-before mono">BEFORE • قبل</span>
+                  <span class="compare-badge badge-before">قبل</span>
                 </div>
                 <div class="compare-divider" id="compareDivider" style="left: 50%;">
                   <span class="divider-handle" aria-hidden="true">↔</span>
@@ -494,19 +519,19 @@
               <!-- Side-by-side comparison -->
               <div class="side-by-side-stage hidden" id="compareSideStage">
                 <div class="side-box">
-                  <span class="side-label mono">BEFORE • قبل</span>
+                  <span class="side-label">قبل</span>
                   <video id="sideBeforeVideo" controls playsinline preload="metadata"></video>
                 </div>
                 <div class="side-box">
-                  <span class="side-label side-label-after mono">AFTER • بعد</span>
+                  <span class="side-label side-label-after">بعد</span>
                   <video id="sideAfterVideo" controls playsinline preload="metadata"></video>
                 </div>
               </div>
 
               <div class="playback-bar" id="sliderPlaybackBar">
-                <button type="button" class="btn-secondary btn-sm" id="syncPlayPauseBtn">تشغيل / إيقاف المقارنة</button>
-                <button type="button" class="btn-secondary btn-sm" id="syncRestartBtn">إعادة من البداية</button>
-                <button type="button" class="btn-secondary btn-sm" id="toggleAudioPreviewBtn">تفعيل صوت النتيجة</button>
+                <button type="button" class="btn-secondary btn-sm" id="syncPlayPauseBtn">تشغيل / إيقاف</button>
+                <button type="button" class="btn-secondary btn-sm" id="syncRestartBtn">إعادة</button>
+                <button type="button" class="btn-secondary btn-sm" id="toggleAudioPreviewBtn">تفعيل الصوت</button>
               </div>
 
               <!-- Output vs Input Specs Delta -->
@@ -542,20 +567,20 @@
                     <polyline points="7 10 12 15 17 10"></polyline>
                     <line x1="12" y1="15" x2="12" y2="3"></line>
                   </svg>
-                  <span>تحميل الفيديو النهائي</span>
+                  <span>تحميل الفيديو</span>
                 </a>
-                <button type="button" class="btn-ghost" id="newVideoBtn">معالجة فيديو جديد</button>
+                <button type="button" class="btn-ghost" id="newVideoBtn">فيديو جديد</button>
               </div>
             </div>
 
             <!-- Session History -->
             <div class="glass-card history-card" id="historyCard">
               <div class="card-head">
-                <h2>سجل تحويلات الجلسة الحالية</h2>
+                <h2>سجل الجلسة</h2>
                 <button type="button" class="btn-text-danger hidden" id="clearHistoryBtn">مسح السجل</button>
               </div>
               <div class="history-empty" id="historyEmpty">
-                لا توجد تحويلات في هذه الجلسة بعد. أي فيديو تتم معالجته سيظهر هنا لسهولة تحميله أو نسخ رابطه.
+                لا توجد ملفات معالجة في هذه الجلسة بعد.
               </div>
               <ul class="history-list" id="historyList"></ul>
             </div>
@@ -569,13 +594,16 @@
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-brand">
-        <strong>سامر توب</strong> <span class="mono footer-ver">S 1.6.1</span>
+        <strong>سامر توب</strong> <span class="mono footer-ver">S 1.7.0</span>
         <span class="footer-sep">•</span>
         <span>جميع الحقوق محفوظة لـ سامر توب © 2026.</span>
       </div>
       <div class="footer-links">
         <a href="https://wa.me/9647519350835" target="_blank" rel="noopener noreferrer" class="footer-link">
           واتساب: <span class="mono" dir="ltr">+96407519350835</span>
+        </a>
+        <a href="https://t.me/SAMER5173" target="_blank" rel="noopener noreferrer" class="footer-link">
+          تليجرام: <span class="mono" dir="ltr">@SAMER5173</span>
         </a>
         <a href="https://www.tiktok.com/@3d.samer" target="_blank" rel="noopener noreferrer" class="footer-link mono" dir="ltr">
           tiktok.com/@3d.samer
@@ -584,74 +612,40 @@
     </div>
   </footer>
 
-  <!-- Interactive Help Modal (?) -->
+  <!-- Simplified Help Modal (?) -->
   <div class="modal-backdrop hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpModalTitle">
-    <div class="modal-panel glass-surface">
+    <div class="modal-panel modal-compact glass-surface">
       <div class="modal-head">
-        <h2 id="helpModalTitle">دليل سامر توب السريع</h2>
+        <h2 id="helpModalTitle">كيفية استخدام الموقع</h2>
         <button type="button" class="modal-close" id="closeHelpModal" aria-label="إغلاق">×</button>
       </div>
 
-      <div class="modal-tabs" role="tablist">
-        <button type="button" class="modal-tab active" data-tab="fps" role="tab" aria-selected="true">60 مقابل 120 فريم</button>
-        <button type="button" class="modal-tab" data-tab="tmix" role="tab" aria-selected="false">متى تستخدم tmix؟</button>
-        <button type="button" class="modal-tab" data-tab="tiktok" role="tab" aria-selected="false">الصوت وتيك توك</button>
-      </div>
-
       <div class="modal-body">
-        <div class="tab-pane active" data-pane="fps">
-          <h3>الفرق بين 60 فريم و120 فريم</h3>
-          <ul class="guide-list">
-            <li><strong>60 فريم (موصى به):</strong> أفضل اختيار لمعظم مقاطع تيك توك وريلز. يعطي وضوحاً عالياً بضغط <bdi dir="ltr" class="mono">CRF 19</bdi> وحدّة <bdi dir="ltr" class="mono">unsharp 0.4</bdi> مع حجم مناسب لا يضغطه التطبيق بعنف.</li>
-            <li><strong>120 فريم (الأساسي):</strong> يمنح نعومة فائقة خصوصاً للقطات السلو-موشن (<bdi dir="ltr" class="mono">-itsscale 2</bdi>) وألعاب الأكشن والـ 3D. يستخدم <bdi dir="ltr" class="mono">ultrafast</bdi> و<bdi dir="ltr" class="mono">CRF 22</bdi> لمعالجة سريعة.</li>
-            <li><strong>نصيحة:</strong> إذا كان مصدرك الأصلي 30 فريم فقط، فخيار 60 فريم مع <bdi dir="ltr" class="mono">-itsscale 2</bdi> يبدو طبيعياً وأكثر استقراراً.</li>
-          </ul>
-        </div>
+        <ol class="simple-steps-list">
+          <li><strong>اختر الإعدادات:</strong> حدّد الوضع المناسب لمقطعك (60 فريم أو 120 فريم أو 120 فريم ناعم).</li>
+          <li><strong>اختر الفيديو:</strong> اضغط على مربع الرفع أو اسحب ملف الفيديو من جهازك.</li>
+          <li><strong>ابدأ الضغط:</strong> اضغط زر البدء وانتظر حتى تكتمل المعالجة.</li>
+          <li><strong>حمّل النتيجة:</strong> عاين الفيديو قبل وبعد ثم اضغط «تحميل الفيديو».</li>
+        </ol>
 
-        <div class="tab-pane" data-pane="tmix">
-          <h3>متى تستخدم فلتر <bdi dir="ltr" class="mono">tmix</bdi>؟</h3>
-          <ul class="guide-list">
-            <li>فلتر <bdi dir="ltr" class="mono">tmix=frames=3:weights='1 2 1'</bdi> يدمج كل 3 إطارات متتالية ليعطي <strong>motion blur ناعماً وسينمائياً</strong> يزيل التقطيع البصري عند رفع الفريمات أو التبطيء.</li>
-            <li>مناسب جداً لمقاطع: السيارات، اللقطات السينمائية، الرندر ثلاثي الأبعاد، والألعاب سريعة الحركة.</li>
-            <li>يُفضّل إيقافه في المقاطع التي تحتوي على نصوص صغيرة سريعة أو لو أردت تجميد كل إطار بحدّة فائقة دون أي ضبابية حركة.</li>
-          </ul>
-        </div>
-
-        <div class="tab-pane" data-pane="tiktok">
-          <h3>تفادي تأخر الصوت وضغط تيك توك</h3>
-          <ul class="guide-list">
-            <li><strong>تأخر الصوت:</strong> استخدم خيار <strong>إزاحة <bdi dir="ltr" class="mono">(-itsoffset)</bdi></strong> واضبط القيمة تدريجياً (مثلاً <bdi dir="ltr" class="mono">-0.15</bdi> لتقديم الصوت أو <bdi dir="ltr" class="mono">+0.20</bdi> لتأخيره). جرّب ذلك على أول 10 ثوانٍ لتوفير الوقت.</li>
-            <li><strong>تجاوز ضغط تيك توك:</strong> جميع القوالب تضبط ألوان <bdi dir="ltr" class="mono">BT.709</bdi> وصيغة <bdi dir="ltr" class="mono">yuv420p</bdi> مع <bdi dir="ltr" class="mono">+faststart</bdi> وتشفير صوت <bdi dir="ltr" class="mono">AAC 192k</bdi> لمنع بهتان الألوان وتأخر التشغيل.</li>
-            <li><strong>الرفع من التطبيق:</strong> فعّل خيار "السماح بالتحميل بجودة عالية (HD)" قبل النشر على تيك توك.</li>
-          </ul>
+        <div class="help-code-box">
+          <h3>كيفية تفعيل كود الاشتراك</h3>
+          <p>أدخل الكود في خانة <strong>«كود التفعيل»</strong> أعلى الصفحة ثم اضغط <strong>«تفعيل»</strong> ليُضاف الرصيد إلى حسابك فوراً (كل ضغطة ناجحة تخصم 3 نقاط، ولا يُخصم أي رصيد عند الفشل). يحصل المستخدم العادي على 3 ضغطات مجانية يومياً تتجدد الساعة 03:00 فجراً بتوقيت بغداد.</p>
         </div>
       </div>
 
       <div class="modal-foot">
-        <a href="https://wa.me/9647519350835" target="_blank" rel="noopener noreferrer" class="btn-primary btn-sm">
-          <span>مساعدة مباشرة عبر واتساب (<bdi class="mono" dir="ltr">+96407519350835</bdi>)</span>
-        </a>
+        <div class="modal-contact-row">
+          <a href="https://t.me/SAMER5173" target="_blank" rel="noopener noreferrer" class="telegram-cta-btn">
+            <span>تليجرام</span>
+            <bdi class="mono" dir="ltr">@SAMER5173</bdi>
+          </a>
+          <a href="https://wa.me/9647519350835" target="_blank" rel="noopener noreferrer" class="whatsapp-cta-btn">
+            <span>واتساب</span>
+            <bdi class="mono" dir="ltr">+96407519350835</bdi>
+          </a>
+        </div>
         <button type="button" class="btn-secondary btn-sm" id="closeHelpModalFooter">إغلاق</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Update Checker Modal -->
-  <div class="modal-backdrop hidden" id="updateModal" role="dialog" aria-modal="true" aria-labelledby="updateModalTitle">
-    <div class="modal-panel modal-compact glass-surface">
-      <div class="modal-head">
-        <h2 id="updateModalTitle">حالة التحديث المباشر</h2>
-        <button type="button" class="modal-close" id="closeUpdateModal" aria-label="إغلاق">×</button>
-      </div>
-      <div class="modal-body update-modal-body" id="updateModalBody">
-        <p id="updateModalMessage"></p>
-        <div class="update-version-meta mono" id="updateVersionMeta"></div>
-      </div>
-      <div class="modal-foot" id="updateModalFooter">
-        <a href="https://wa.me/9647519350835" target="_blank" rel="noopener noreferrer" class="whatsapp-cta-btn" id="updateWhatsappBtn">
-          <span>تواصل عبر واتساب (<bdi class="mono" dir="ltr">+96407519350835</bdi>)</span>
-        </a>
-        <button type="button" class="btn-secondary btn-sm" id="closeUpdateModalFooter">إغلاق</button>
       </div>
     </div>
   </div>
@@ -659,6 +653,6 @@
   <!-- Toast Container -->
   <div class="toast-container" id="toastContainer" aria-live="polite"></div>
 
-  <script src="/app.js?v=s161-20261225-001" defer></script>
+  <script src="/app.js?v=s170-20261225-001" defer></script>
 </body>
 </html>
