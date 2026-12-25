@@ -1,8 +1,8 @@
 {
   "name": "samer-top-video-studio",
-  "version": "1.6.1",
-  "displayVersion": "S 1.6.1",
-  "description": "سامر توب (Samer Top) — منصة عالية الأداء لمعالجة وضغط وتحويل الفيديو عبر FFmpeg",
+  "version": "1.7.0",
+  "displayVersion": "S 1.7.0",
+  "description": "سامر توب (Samer Top) — منصة عالية الأداء لمعالجة وضغط وتحويل الفيديو",
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",

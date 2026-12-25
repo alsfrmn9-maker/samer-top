@@ -170,6 +170,7 @@ function parseFraction(rateStr) {
 
 async function probeVideo(filePath) {
   const args = [
+    '-hide_banner',
     '-v', 'error',
     '-print_format', 'json',
     '-show_format',
@@ -285,7 +286,10 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
   const hasAudio = Boolean(probe?.hasAudio);
   const useOffsetInput = hasAudio && opts.audioMode === 'offset' && Math.abs(opts.audioOffsetSec) >= 0.01;
 
+  const filterThreads = Math.max(1, Math.min(threads, 4));
+
   // Primary input (video + optionally audio)
+  args.push('-thread_queue_size', '512');
   if (opts.trimEnabled && opts.trimStartSec > 0) {
     args.push('-ss', String(opts.trimStartSec));
   }
@@ -296,6 +300,7 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
 
   // Secondary input solely for safe audio -itsoffset without shifting video timestamps
   if (useOffsetInput) {
+    args.push('-thread_queue_size', '512');
     if (opts.trimEnabled && opts.trimStartSec > 0) {
       args.push('-ss', String(opts.trimStartSec));
     }
@@ -307,7 +312,8 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
     args.push('-map', '0:v:0', '-map', '1:a:0?');
   }
 
-  // Filter chain
+  // Filter chain with safe parallel filter threads
+  args.push('-filter_threads', String(filterThreads));
   args.push('-vf', buildFilterChain(opts, probe));
 
   // Trim output duration safely (caps final output duration regardless of -itsscale)

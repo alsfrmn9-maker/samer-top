@@ -1,6 +1,9 @@
 node_modules/
 .env
 tmp/
+data/credits-store.json
+data/*.tmp
+data/*.corrupt-*
 npm-debug.log*
 .DS_Store
 *.log

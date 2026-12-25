@@ -1,20 +1,16 @@
 /* =========================================================
-   Samer Top (سامر توب) S 1.6.1 — Frontend Application
+   Samer Top (سامر توب) S 1.7.0 — Frontend Application
    ========================================================= */
 
 (() => {
   'use strict';
 
-  const CLIENT_VERSION = 'S 1.6.1';
-  const CLIENT_BUILD_HASH = 's161-20261225-001';
-  const WHATSAPP_URL = 'https://wa.me/9647519350835';
-  const WHATSAPP_DISPLAY = '+96407519350835';
-  const HISTORY_KEY = 'samer_top_session_history_v1';
+  const CLIENT_VERSION = 'S 1.7.0';
 
   const PRESET_DEFAULTS = {
     fps60: {
       id: 'fps60',
-      label: '60 فريم (موصى به)',
+      label: '60 فريم',
       fps: 60,
       unsharp: '3:3:0.4:3:3:0.4',
       tmix: false,
@@ -26,7 +22,7 @@
     },
     fps120: {
       id: 'fps120',
-      label: '120 فريم (الأساسي)',
+      label: '120 فريم',
       fps: 120,
       unsharp: '3:3:0.3:3:3:0.3',
       tmix: false,
@@ -38,7 +34,7 @@
     },
     fps120_blend: {
       id: 'fps120_blend',
-      label: '120 فريم مع تنعيم وحدّة',
+      label: '120 فريم ناعم',
       fps: 120,
       unsharp: '3:3:0.35:3:3:0.35',
       tmix: true,
@@ -51,9 +47,11 @@
   };
 
   const ALLOWED_EXTENSIONS = /\.(mp4|mov|mkv|webm|avi|m4v|ts|mts|wmv|flv|3gp)$/i;
+  const HISTORY_KEY = 'samer_top_session_history_v1';
 
   const state = {
-    maxFileSizeMB: 500,
+    maxFileSizeMB: 1024,
+    maxUploadLabel: '1GB',
     ffmpegReady: false,
     selectedFile: null,
     selectedObjectUrl: null,
@@ -67,6 +65,7 @@
     tmix: false,
     faststart: true,
     itsscale: 2,
+    currentCommand: '',
     isBusy: false,
     currentJobId: null,
     currentXhr: null,
@@ -75,25 +74,41 @@
     jobStartedAt: 0,
     history: [],
     afterAudioEnabled: false,
+    credits: {
+      credits: 0,
+      costPerJob: 3,
+      freeLimit: 3,
+      freeUsed: 0,
+      freeRemaining: 3,
+      subscriptionStatus: 'free',
+      subscriptionLabel: 'مجاني اليوم',
+      canProcess: true,
+      nextResetBaghdad: '',
+    },
   };
 
-  // DOM helper
   const $ = (id) => document.getElementById(id);
 
-  // Elements
   const els = {
     clientVersionBadge: $('clientVersionBadge'),
     helpBtn: $('helpBtn'),
-    checkUpdateBtn: $('checkUpdateBtn'),
-    checkUpdateLabel: $('checkUpdateLabel'),
     serverStatusChip: $('serverStatusChip'),
     serverStatusText: $('serverStatusText'),
-    ffmpegStatusChip: $('ffmpegStatusChip'),
-    ffmpegStatusText: $('ffmpegStatusText'),
-    encoderStatusChip: $('encoderStatusChip'),
+    engineStatusChip: $('engineStatusChip'),
+    engineStatusText: $('engineStatusText'),
     maxSizeValue: $('maxSizeValue'),
     uploadLimitHint: $('uploadLimitHint'),
     queueStatusText: $('queueStatusText'),
+
+    // Credits & activation
+    subscriptionBadge: $('subscriptionBadge'),
+    creditsBalanceValue: $('creditsBalanceValue'),
+    freeRemainingValue: $('freeRemainingValue'),
+    nextResetText: $('nextResetText'),
+    redeemForm: $('redeemForm'),
+    activationCodeInput: $('activationCodeInput'),
+    redeemSubmitBtn: $('redeemSubmitBtn'),
+    redeemFeedback: $('redeemFeedback'),
 
     heroStartBtn: $('heroStartBtn'),
     videoFileInput: $('videoFileInput'),
@@ -128,7 +143,6 @@
     itsscaleBadge: $('itsscaleBadge'),
     tmixToggle: $('tmixToggle'),
     faststartToggle: $('faststartToggle'),
-    cmdPreviewText: $('cmdPreviewText'),
     copyCmdBtn: $('copyCmdBtn'),
 
     startProcessBtn: $('startProcessBtn'),
@@ -185,14 +199,6 @@
     helpModal: $('helpModal'),
     closeHelpModal: $('closeHelpModal'),
     closeHelpModalFooter: $('closeHelpModalFooter'),
-    modalTabs: Array.from(document.querySelectorAll('.modal-tab')),
-    tabPanes: Array.from(document.querySelectorAll('.tab-pane')),
-
-    updateModal: $('updateModal'),
-    updateModalMessage: $('updateModalMessage'),
-    updateVersionMeta: $('updateVersionMeta'),
-    closeUpdateModal: $('closeUpdateModal'),
-    closeUpdateModalFooter: $('closeUpdateModalFooter'),
 
     toastContainer: $('toastContainer'),
   };
@@ -229,6 +235,12 @@
     return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
   }
 
+  function formatLimitLabel(mb) {
+    if (mb >= 1024 && mb % 1024 === 0) return `${mb / 1024}GB`;
+    if (mb >= 1024) return `${(mb / 1024).toFixed(1)}GB`;
+    return `${mb}MB`;
+  }
+
   async function copyText(text, successMsg = 'تم النسخ بنجاح') {
     try {
       await navigator.clipboard.writeText(text);
@@ -246,6 +258,138 @@
     }
   }
 
+  function setStatusDot(chip, status) {
+    const dot = chip?.querySelector('.status-dot');
+    if (!dot) return;
+    dot.className = 'status-dot';
+    dot.classList.add(status === 'ready' ? 'dot-ready' : (status === 'error' ? 'dot-error' : 'dot-pending'));
+  }
+
+  // ---------- Credits & Activation Codes ----------
+  function renderCreditsStatus(data) {
+    if (!data) return;
+    state.credits = {
+      ...state.credits,
+      credits: Number(data.credits ?? state.credits.credits),
+      costPerJob: Number(data.costPerJob ?? 3),
+      freeLimit: Number(data.freeLimit ?? 3),
+      freeUsed: Number(data.freeUsed ?? 0),
+      freeRemaining: Number(data.freeRemaining ?? 0),
+      subscriptionStatus: data.subscriptionStatus || 'free',
+      subscriptionLabel: data.subscriptionLabel || 'مجاني اليوم',
+      canProcess: Boolean(data.canProcess),
+      nextResetBaghdad: data.nextResetBaghdad || '',
+    };
+
+    els.creditsBalanceValue.textContent = String(state.credits.credits);
+    els.freeRemainingValue.textContent = `${state.credits.freeRemaining} / ${state.credits.freeLimit}`;
+    els.subscriptionBadge.textContent = state.credits.subscriptionLabel;
+    els.subscriptionBadge.className = 'sub-badge';
+    if (state.credits.subscriptionStatus === 'active') {
+      els.subscriptionBadge.classList.add('sub-active');
+    } else if (state.credits.subscriptionStatus === 'exhausted') {
+      els.subscriptionBadge.classList.add('sub-exhausted');
+    } else {
+      els.subscriptionBadge.classList.add('sub-free');
+    }
+
+    if (state.credits.nextResetBaghdad) {
+      els.nextResetText.textContent = `يتجدد 03:00 فجراً (بغداد)`;
+    }
+  }
+
+  function setRedeemFeedback(message, type = 'info') {
+    if (!message) {
+      els.redeemFeedback.classList.add('hidden');
+      els.redeemFeedback.textContent = '';
+      return;
+    }
+    els.redeemFeedback.textContent = message;
+    els.redeemFeedback.className = `redeem-feedback redeem-${type}`;
+  }
+
+  async function refreshCredits() {
+    try {
+      const res = await fetch('/api/credits/status', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.ok) {
+        renderCreditsStatus(data);
+      }
+    } catch {
+      // Keep last known UI state silently
+    }
+  }
+
+  async function handleRedeemSubmit(event) {
+    event.preventDefault();
+    const code = String(els.activationCodeInput.value || '').trim();
+    if (!code) {
+      setRedeemFeedback('يرجى إدخال كود التفعيل أولاً.', 'error');
+      return;
+    }
+
+    els.redeemSubmitBtn.disabled = true;
+    els.redeemSubmitBtn.textContent = 'جارٍ...';
+    setRedeemFeedback('');
+
+    try {
+      const res = await fetch('/api/credits/redeem', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json().catch(() => null);
+
+      if (res.ok && data?.ok) {
+        renderCreditsStatus(data);
+        els.activationCodeInput.value = '';
+        const msg = data.message || 'تم تفعيل الكود بنجاح!';
+        setRedeemFeedback(msg, 'success');
+        showToast(msg, 'success', 4500);
+      } else {
+        const errMsg = data?.error || 'تعذر تفعيل الكود. تحقق منه وحاول مجدداً.';
+        setRedeemFeedback(errMsg, 'error');
+        showToast(errMsg, 'error', 4500);
+      }
+    } catch {
+      setRedeemFeedback('تعذر الاتصال بالسيرفر. حاول مجدداً.', 'error');
+      showToast('تعذر الاتصال بالسيرفر.', 'error');
+    } finally {
+      els.redeemSubmitBtn.disabled = false;
+      els.redeemSubmitBtn.textContent = 'تفعيل';
+    }
+  }
+
+  async function consumeCreditForCompletedJob(jobId) {
+    if (!jobId) return;
+    try {
+      const res = await fetch('/api/credits/consume', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ jobId }),
+      });
+      const data = await res.json().catch(() => null);
+      if (data) {
+        renderCreditsStatus(data);
+        // The server has usually charged already (alreadyConsumed)
+        const settled = data.charged || data.alreadyConsumed;
+        if (settled && data.deductedFrom === 'credits') {
+          showToast(`تم خصم ${data.deductedPoints} نقاط من رصيدك.`, 'info', 4000);
+        } else if (settled && data.deductedFrom === 'free') {
+          showToast(`تم استخدام محاولة مجانية (المتبقي: ${data.freeRemaining}).`, 'info', 4000);
+        }
+      }
+    } catch {
+      refreshCredits();
+    }
+  }
+
   // ---------- Server Health ----------
   async function refreshHealth() {
     try {
@@ -253,49 +397,38 @@
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
 
-      state.maxFileSizeMB = Number(data.maxFileSizeMB || 500);
+      state.maxFileSizeMB = Number(data.maxUploadMB || data.maxFileSizeMB || 1024);
+      state.maxUploadLabel = formatLimitLabel(state.maxFileSizeMB);
       state.ffmpegReady = Boolean(data.ffmpegReady && data.ffprobeReady);
 
       setStatusDot(els.serverStatusChip, 'ready');
-      els.serverStatusText.textContent = 'Server Online';
+      els.serverStatusText.textContent = 'الموقع متصل';
 
       if (state.ffmpegReady) {
-        setStatusDot(els.ffmpegStatusChip, 'ready');
-        els.ffmpegStatusText.textContent = 'FFmpeg Ready';
+        setStatusDot(els.engineStatusChip, 'ready');
+        els.engineStatusText.textContent = 'جاهز للعمل';
       } else {
-        setStatusDot(els.ffmpegStatusChip, 'error');
-        els.ffmpegStatusText.textContent = 'FFmpeg غير جاهز';
+        setStatusDot(els.engineStatusChip, 'error');
+        els.engineStatusText.textContent = 'غير متاح مؤقتاً';
       }
 
-      const encLabel = data.hwAccel?.available
-        ? data.hwAccel.label
-        : `libx264 (${data.threads || 1} threads)`;
-      els.encoderStatusChip.textContent = encLabel;
-
-      els.maxSizeValue.textContent = `${state.maxFileSizeMB}MB`;
-      els.uploadLimitHint.textContent = `حتى ${state.maxFileSizeMB}MB • MP4, MOV, MKV, WebM`;
+      els.maxSizeValue.textContent = state.maxUploadLabel;
+      els.uploadLimitHint.textContent = `حتى ${state.maxUploadLabel} • MP4, MOV, MKV`;
 
       const active = data.queue?.active || 0;
       const waiting = data.queue?.waiting || 0;
       els.queueStatusText.textContent = active > 0 || waiting > 0
-        ? `الطابور: ${active} قيد المعالجة • ${waiting} انتظار`
-        : 'الطابور: جاهز';
+        ? `${active} قيد المعالجة • ${waiting} انتظار`
+        : 'جاهز للاستخدام';
     } catch {
       setStatusDot(els.serverStatusChip, 'error');
-      els.serverStatusText.textContent = 'السيرفر غير متصل';
-      setStatusDot(els.ffmpegStatusChip, 'error');
-      els.ffmpegStatusText.textContent = 'FFmpeg غير متاح';
+      els.serverStatusText.textContent = 'غير متصل';
+      setStatusDot(els.engineStatusChip, 'error');
+      els.engineStatusText.textContent = 'تعذر الاتصال';
     }
   }
 
-  function setStatusDot(chip, status) {
-    const dot = chip.querySelector('.status-dot');
-    if (!dot) return;
-    dot.className = 'status-dot';
-    dot.classList.add(status === 'ready' ? 'dot-ready' : (status === 'error' ? 'dot-error' : 'dot-pending'));
-  }
-
-  // ---------- Command Preview ----------
+  // ---------- Internal Command Builder (kept hidden below header; used by "نسخ الأمر") ----------
   function buildCommandPreview() {
     const p = PRESET_DEFAULTS[state.activePreset];
     const parts = ['ffmpeg', '-y'];
@@ -350,7 +483,7 @@
     }
 
     parts.push(p.outName);
-    els.cmdPreviewText.textContent = parts.join(' ');
+    state.currentCommand = parts.join(' ');
   }
 
   // ---------- Preset & Control Handlers ----------
@@ -379,13 +512,13 @@
 
   function updatePrimaryButtonLabel() {
     if (state.isBusy) {
-      els.startProcessLabel.textContent = 'جارٍ المعالجة حالياً...';
+      els.startProcessLabel.textContent = 'جارٍ المعالجة...';
       els.startProcessBtn.disabled = true;
       return;
     }
     els.startProcessBtn.disabled = false;
     els.startProcessLabel.textContent = state.selectedFile
-      ? 'ابدأ ضغط ومعالجة الفيديو الآن'
+      ? 'ابدأ الضغط الآن'
       : 'اضغط واختَر الفيديو للبدء';
   }
 
@@ -395,14 +528,14 @@
     const isVideoMime = String(file.type || '').startsWith('video/');
     const hasVideoExt = ALLOWED_EXTENSIONS.test(file.name || '');
     if (!isVideoMime && !hasVideoExt) {
-      return 'صيغة الملف غير مدعومة. يرجى اختيار فيديو (MP4, MOV, MKV, WebM, AVI).';
+      return 'صيغة الملف غير مدعومة. اختر فيديو بصيغة MP4 أو MOV أو MKV.';
     }
     const maxBytes = state.maxFileSizeMB * 1024 * 1024;
     if (file.size > maxBytes) {
-      return `حجم الملف (${formatBytes(file.size)}) يتجاوز الحد الأقصى المسموح (${state.maxFileSizeMB}MB).`;
+      return `حجم الملف (${formatBytes(file.size)}) يتجاوز الحد الأقصى (${state.maxUploadLabel}).`;
     }
     if (file.size === 0) {
-      return 'ملف الفيديو فارغ أو غير قابل للقراءة.';
+      return 'ملف الفيديو فارغ أو غير صالح.';
     }
     return null;
   }
@@ -422,14 +555,13 @@
     state.selectedObjectUrl = URL.createObjectURL(file);
 
     els.metaFileName.textContent = file.name;
-    els.metaFileType.textContent = file.type || 'video/*';
+    els.metaFileType.textContent = file.type || 'فيديو';
     els.metaSize.textContent = formatBytes(file.size);
-    els.metaResolution.textContent = 'جارٍ القراءة...';
-    els.metaDuration.textContent = 'جارٍ القراءة...';
-    els.metaFps.textContent = 'سيُفحص بالسيرفر';
+    els.metaResolution.textContent = '—';
+    els.metaDuration.textContent = '—';
+    els.metaFps.textContent = '—';
     els.videoMetaPanel.classList.remove('hidden');
 
-    // Quick local metadata read via detached <video>
     const probeEl = document.createElement('video');
     probeEl.preload = 'metadata';
     probeEl.muted = true;
@@ -437,14 +569,10 @@
     probeEl.onloadedmetadata = () => {
       const w = probeEl.videoWidth;
       const h = probeEl.videoHeight;
-      els.metaResolution.textContent = w && h ? `${w}×${h}` : 'غير متوفر';
+      els.metaResolution.textContent = w && h ? `${w}×${h}` : '—';
       els.metaDuration.textContent = Number.isFinite(probeEl.duration)
         ? formatDuration(probeEl.duration)
-        : 'غير متوفر';
-    };
-    probeEl.onerror = () => {
-      els.metaResolution.textContent = 'سيُفحص بالسيرفر';
-      els.metaDuration.textContent = 'سيُفحص بالسيرفر';
+        : '—';
     };
 
     updatePrimaryButtonLabel();
@@ -517,6 +645,7 @@
     els.errorMessageText.textContent = msg;
     updatePrimaryButtonLabel();
     refreshHealth();
+    refreshCredits();
   }
 
   function closeSse() {
@@ -531,6 +660,13 @@
     if (state.isBusy) return;
     if (!state.selectedFile) {
       els.videoFileInput.click();
+      return;
+    }
+    if (!state.credits.canProcess) {
+      const msg = 'انتهت المحاولات المجانية اليومية ولا يوجد رصيد كافٍ. فعّل كود اشتراك للمتابعة.';
+      showToast(msg, 'error', 5000);
+      els.activationCodeInput.focus();
+      els.redeemForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     startUploadAndProcess();
@@ -565,10 +701,9 @@
     els.metricFps.textContent = '—';
     els.metricEta.textContent = '—';
     setStageVisual('upload');
-    setProgress(0, 'جارٍ رفع الفيديو إلى السيرفر...');
+    setProgress(0, 'جارٍ الرفع...');
     startTimer();
 
-    // Smooth scroll to progress on mobile
     if (window.innerWidth <= 1060) {
       els.activeProgress.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -576,6 +711,7 @@
     const xhr = new XMLHttpRequest();
     state.currentXhr = xhr;
     xhr.open('POST', '/api/jobs', true);
+    xhr.withCredentials = true;
 
     xhr.upload.onprogress = (ev) => {
       if (!ev.lengthComputable) return;
@@ -596,17 +732,20 @@
       if (xhr.status >= 200 && xhr.status < 300 && payload?.ok && payload.job?.id) {
         state.currentJobId = payload.job.id;
         setStageVisual('probe');
-        setProgress(26, 'تم الرفع! جارٍ الفحص عبر ffprobe...');
+        setProgress(26, 'جارٍ التجهيز...');
         subscribeJobEvents(payload.job.id);
         refreshHealth();
       } else {
-        showErrorBox(payload?.error || 'فشل رفع الفيديو إلى السيرفر.');
+        if (payload?.creditsStatus) {
+          renderCreditsStatus(payload.creditsStatus);
+        }
+        showErrorBox(payload?.error || 'فشل رفع الفيديو. حاول مجدداً.');
       }
     };
 
     xhr.onerror = () => {
       state.currentXhr = null;
-      showErrorBox('انقطع الاتصال بالسيرفر أثناء الرفع. تحقق من الشبكة وحاول مجدداً.');
+      showErrorBox('انقطع الاتصال أثناء الرفع. تحقق من الشبكة وحاول مجدداً.');
     };
 
     xhr.onabort = () => {
@@ -638,7 +777,6 @@
     };
 
     es.onerror = () => {
-      // Fallback polling if SSE temporarily drops
       closeSse();
       if (state.isBusy && state.currentJobId === jobId) {
         pollJobFallback(jobId);
@@ -672,25 +810,25 @@
 
     if (job.status === 'queued') {
       setStageVisual('probe');
-      setProgress(26, job.stage || 'في طابور المعالجة...');
+      setProgress(26, 'في الانتظار...');
     } else if (job.status === 'probing') {
       setStageVisual('probe');
-      setProgress(28, job.stage || 'فحص الفيديو (ffprobe)...');
+      setProgress(28, 'جارٍ التجهيز...');
     } else if (job.status === 'processing') {
       setStageVisual('encode');
       const scaled = 30 + (Number(job.progress || 0) * 0.65);
-      setProgress(scaled, job.stage || 'جارٍ المعالجة عبر FFmpeg...');
+      setProgress(scaled, 'جارٍ المعالجة...');
       els.metricSpeed.textContent = job.speed || '—';
       els.metricFps.textContent = job.fps ? `${job.fps} fps` : '—';
       els.metricEta.textContent = job.etaSec ? formatDuration(job.etaSec) : '—';
     } else if (job.status === 'finalizing') {
       setStageVisual('done');
-      setProgress(97, job.stage || 'تجهيز الرابط المباشر...');
+      setProgress(97, 'جارٍ تجهيز النتيجة...');
     } else if (job.status === 'completed') {
       stopTimer();
       closeSse();
       setStageVisual('done');
-      setProgress(100, 'اكتملت المعالجة بنجاح!');
+      setProgress(100, 'اكتملت المعالجة بنجاح');
       els.metricEta.textContent = '00:00';
       state.isBusy = false;
       state.currentJobId = null;
@@ -698,6 +836,8 @@
       showResult(job);
       addToHistory(job);
       refreshHealth();
+      // Atomic deduction strictly AFTER confirmed job completion
+      consumeCreditForCompletedJob(job.id);
       showToast('تمت معالجة الفيديو بنجاح!', 'success');
     } else if (job.status === 'cancelled') {
       stopTimer();
@@ -708,9 +848,10 @@
       els.idleState.classList.remove('hidden');
       updatePrimaryButtonLabel();
       refreshHealth();
-      showToast('تم إلغاء المعالجة وحذف الملفات المؤقتة.', 'info');
+      refreshCredits();
+      showToast('تم إلغاء المعالجة ولم يُخصم أي رصيد.', 'info');
     } else if (job.status === 'failed') {
-      showErrorBox(job.error || 'حدث خطأ أثناء معالجة الفيديو.');
+      showErrorBox(job.error || 'تعذرت المعالجة ولم يُخصم أي رصيد.');
     }
   }
 
@@ -724,7 +865,7 @@
     try {
       await fetch(`/api/jobs/${encodeURIComponent(state.currentJobId)}/cancel`, { method: 'POST' });
     } catch {
-      showToast('تعذر إرسال طلب الإلغاء، حاول مجدداً.', 'error');
+      showToast('تعذر الإلغاء، حاول مجدداً.', 'error');
     } finally {
       els.cancelJobBtn.disabled = false;
     }
@@ -740,7 +881,6 @@
     els.downloadResultBtn.href = downloadUrl;
     els.downloadResultBtn.setAttribute('download', job.downloadName || 'samer_top.mp4');
 
-    // Delta stats
     const inFps = job.inputProbe?.fps || '—';
     const outFps = job.outputProbe?.fps || '—';
     els.deltaFps.textContent = `${inFps} → ${outFps}`;
@@ -748,7 +888,6 @@
     els.deltaRes.textContent = job.outputProbe?.resolution || '—';
     els.deltaDur.textContent = `${formatDuration(job.inputProbe?.duration)} → ${formatDuration(job.outputProbe?.duration)}`;
 
-    // Load videos into Before / After players
     const beforeSrc = state.selectedObjectUrl || '';
     const afterSrc = job.outputUrl;
 
@@ -766,7 +905,6 @@
     els.compareRange.value = '50';
     updateCompareSlider(50);
 
-    // Try auto-play muted preview smoothly
     Promise.allSettled([
       beforeSrc ? els.beforeVideo.play() : Promise.resolve(),
       els.afterVideo.play(),
@@ -806,7 +944,7 @@
       id: job.id,
       originalName: job.originalName,
       downloadName: job.downloadName,
-      presetLabel: job.options?.presetLabel || job.options?.presetId || 'FFmpeg',
+      presetLabel: PRESET_DEFAULTS[job.options?.presetId]?.label || 'فيديو',
       outputUrl: job.outputUrl,
       fps: job.outputProbe?.fps || job.options?.fps || '',
       sizeBytes: job.outputProbe?.sizeBytes || 0,
@@ -854,7 +992,7 @@
       copyBtn.type = 'button';
       copyBtn.className = 'btn-mini';
       copyBtn.textContent = 'نسخ الرابط';
-      copyBtn.onclick = () => copyText(`${window.location.origin}${item.outputUrl}`, 'تم نسخ الرابط المباشر');
+      copyBtn.onclick = () => copyText(`${window.location.origin}${item.outputUrl}`, 'تم نسخ الرابط');
 
       const dlLink = document.createElement('a');
       dlLink.className = 'btn-mini';
@@ -883,99 +1021,6 @@
     }
   }
 
-  // ---------- Live Update Checker ----------
-  async function purgeClientCaches() {
-    if ('caches' in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map((k) => caches.delete(k)));
-    }
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(async (reg) => {
-        try {
-          reg.active?.postMessage({ type: 'CLEAR_CACHE' });
-          await reg.unregister();
-        } catch {
-          // Ignore
-        }
-      }));
-    }
-  }
-
-  async function checkForUpdates() {
-    els.checkUpdateBtn.classList.add('is-checking');
-    els.checkUpdateBtn.disabled = true;
-    els.checkUpdateLabel.textContent = 'جارٍ الفحص...';
-
-    try {
-      const res = await fetch(`/api/version?t=${Date.now()}`, {
-        cache: 'no-store',
-        headers: { 'Cache-Control': 'no-cache' },
-      });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const release = await res.json();
-
-      const serverVersion = String(release.latestVersion || '').trim();
-      const serverHash = String(release.buildHash || '').trim();
-
-      const hasUpdate = (serverVersion && serverVersion !== CLIENT_VERSION)
-        || (serverHash && serverHash !== CLIENT_BUILD_HASH);
-
-      if (hasUpdate) {
-        els.updateModalMessage.textContent = `تم العثور على تحديث جديد (${serverVersion})! جارٍ مسح الكاش القديم وتحديث التطبيق تلقائياً...`;
-        els.updateVersionMeta.textContent = '';
-        [
-          ['الإصدار الحالي:', `${CLIENT_VERSION} (${CLIENT_BUILD_HASH})`],
-          ['الإصدار الجديد:', `${serverVersion} (${serverHash})`],
-          ...(release.notes ? [['ملاحظات:', release.notes]] : []),
-        ].forEach(([label, val]) => {
-          const row = document.createElement('div');
-          const strong = document.createElement('span');
-          strong.textContent = `${label} `;
-          const bdi = document.createElement('bdi');
-          bdi.setAttribute('dir', 'ltr');
-          bdi.textContent = val;
-          row.append(strong, bdi);
-          els.updateVersionMeta.appendChild(row);
-        });
-        els.updateModal.classList.remove('hidden');
-        showToast(`يتوفر تحديث جديد: ${serverVersion}`, 'success', 3500);
-
-        await purgeClientCaches();
-        setTimeout(() => {
-          const url = new URL(window.location.href);
-          url.searchParams.set('v', serverHash || String(Date.now()));
-          window.location.replace(url.toString());
-        }, 1600);
-      } else {
-        els.updateModalMessage.textContent = 'لا يوجد تحديث حالياً، تواصل معنا';
-        els.updateVersionMeta.textContent = '';
-        [
-          ['أنت تستخدم أحدث إصدار من سامر توب:', CLIENT_VERSION],
-          ['Build:', CLIENT_BUILD_HASH],
-          ['واتساب الدعم المباشر:', WHATSAPP_DISPLAY],
-        ].forEach(([label, val]) => {
-          const row = document.createElement('div');
-          const strong = document.createElement('span');
-          strong.textContent = `${label} `;
-          const bdi = document.createElement('bdi');
-          bdi.setAttribute('dir', 'ltr');
-          bdi.textContent = val;
-          row.append(strong, bdi);
-          els.updateVersionMeta.appendChild(row);
-        });
-        els.updateModal.classList.remove('hidden');
-        showToast('لا يوجد تحديث حالياً، تواصل معنا', 'info');
-      }
-    } catch {
-      showToast('تعذر التحقق من التحديث الآن. تأكد من اتصال السيرفر.', 'error');
-    } finally {
-      els.checkUpdateBtn.classList.remove('is-checking');
-      els.checkUpdateBtn.disabled = false;
-      els.checkUpdateLabel.textContent = 'تحديث';
-    }
-  }
-
   // ---------- Modals ----------
   function openModal(el) {
     el.classList.remove('hidden');
@@ -985,9 +1030,10 @@
     el.classList.add('hidden');
   }
 
-  // ---------- Wire Event Listeners ----------
+  // ---------- Wire Events ----------
   function bindEvents() {
-    // File picking & drag/drop
+    els.redeemForm.addEventListener('submit', handleRedeemSubmit);
+
     els.heroStartBtn.addEventListener('click', () => {
       document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
       if (!state.selectedFile) {
@@ -1036,12 +1082,10 @@
 
     els.clearFileBtn.addEventListener('click', clearSelectedFile);
 
-    // Presets
     els.presetCards.forEach((card) => {
       card.addEventListener('click', () => selectPreset(card.dataset.preset));
     });
 
-    // Audio options
     els.audioButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         state.audioMode = btn.dataset.audio;
@@ -1062,7 +1106,6 @@
     els.audioOffsetRange.addEventListener('input', (e) => syncOffset(e.target.value));
     els.audioOffsetNumber.addEventListener('input', (e) => syncOffset(e.target.value));
 
-    // Trim options
     const syncTrimUI = () => {
       els.trimEnabledToggle.checked = state.trimEnabled;
       els.trimInputs.classList.toggle('hidden', !state.trimEnabled);
@@ -1100,7 +1143,6 @@
       buildCommandPreview();
     });
 
-    // Advanced options
     els.crfRange.addEventListener('input', (e) => {
       state.crf = Math.round(Number(e.target.value));
       els.crfValue.textContent = String(state.crf);
@@ -1123,11 +1165,11 @@
       buildCommandPreview();
     });
 
+    // Preserved "نسخ الأمر" button (copies internal command without displaying it below header)
     els.copyCmdBtn.addEventListener('click', () => {
-      copyText(els.cmdPreviewText.textContent, 'تم نسخ أمر FFmpeg');
+      copyText(state.currentCommand, 'تم نسخ الأمر بنجاح');
     });
 
-    // Main Start / Cancel
     els.startProcessBtn.addEventListener('click', triggerStartOrPick);
     els.cancelJobBtn.addEventListener('click', cancelCurrentJob);
     els.dismissErrorBtn.addEventListener('click', () => {
@@ -1135,7 +1177,6 @@
       els.idleState.classList.remove('hidden');
     });
 
-    // Before/After comparison
     els.compareRange.addEventListener('input', (e) => updateCompareSlider(e.target.value));
 
     els.viewSliderBtn.addEventListener('click', () => {
@@ -1177,13 +1218,13 @@
       state.afterAudioEnabled = !state.afterAudioEnabled;
       els.afterVideo.muted = !state.afterAudioEnabled;
       els.toggleAudioPreviewBtn.textContent = state.afterAudioEnabled
-        ? 'كتم صوت النتيجة'
-        : 'تفعيل صوت النتيجة';
+        ? 'كتم الصوت'
+        : 'تفعيل الصوت';
     });
 
     els.copyDirectLinkBtn.addEventListener('click', () => {
       if (els.directLinkInput.value) {
-        copyText(els.directLinkInput.value, 'تم نسخ الرابط المباشر للفيديو');
+        copyText(els.directLinkInput.value, 'تم نسخ الرابط');
       }
     });
 
@@ -1195,7 +1236,6 @@
       document.getElementById('studio')?.scrollIntoView({ behavior: 'smooth' });
     });
 
-    // Clear history
     els.clearHistoryBtn.addEventListener('click', async () => {
       const items = [...state.history];
       state.history = [];
@@ -1204,13 +1244,10 @@
       for (const item of items) {
         fetch(`/api/jobs/${encodeURIComponent(item.id)}`, { method: 'DELETE' }).catch(() => {});
       }
-      showToast('تم مسح سجل الجلسة.', 'info');
+      showToast('تم مسح السجل.', 'info');
     });
 
-    // Update checker
-    els.checkUpdateBtn.addEventListener('click', checkForUpdates);
-
-    // Help modal & tabs
+    // Help modal
     els.helpBtn.addEventListener('click', () => openModal(els.helpModal));
     els.closeHelpModal.addEventListener('click', () => closeModal(els.helpModal));
     els.closeHelpModalFooter.addEventListener('click', () => closeModal(els.helpModal));
@@ -1218,30 +1255,9 @@
       if (e.target === els.helpModal) closeModal(els.helpModal);
     });
 
-    els.modalTabs.forEach((tab) => {
-      tab.addEventListener('click', () => {
-        const key = tab.dataset.tab;
-        els.modalTabs.forEach((t) => {
-          const active = t === tab;
-          t.classList.toggle('active', active);
-          t.setAttribute('aria-selected', String(active));
-        });
-        els.tabPanes.forEach((p) => p.classList.toggle('active', p.dataset.pane === key));
-      });
-    });
-
-    // Update modal close
-    els.closeUpdateModal.addEventListener('click', () => closeModal(els.updateModal));
-    els.closeUpdateModalFooter.addEventListener('click', () => closeModal(els.updateModal));
-    els.updateModal.addEventListener('click', (e) => {
-      if (e.target === els.updateModal) closeModal(els.updateModal);
-    });
-
-    // ESC closes modals
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeModal(els.helpModal);
-        closeModal(els.updateModal);
       }
     });
   }
@@ -1260,7 +1276,9 @@
     selectPreset('fps60');
     loadHistory();
     refreshHealth();
+    refreshCredits();
     setInterval(refreshHealth, 15000);
+    setInterval(refreshCredits, 60000);
     registerServiceWorker();
   }
 
