@@ -1,6 +1,6 @@
-/* Samer Top S 1.5.0 — Service Worker (Network-first for API/HTML, cache-bustable static assets) */
+/* Samer Top S 1.6.1 — Service Worker (Network-first for API/HTML, cache-bustable static assets) */
 const CACHE_PREFIX = 'samer-top-cache-';
-const CACHE_NAME = `${CACHE_PREFIX}s150-20261225-001`;
+const CACHE_NAME = `${CACHE_PREFIX}s161-20261225-001`;
 
 const STATIC_ASSETS = [
   '/styles.css',

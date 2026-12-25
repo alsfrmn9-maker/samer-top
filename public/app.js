@@ -1,12 +1,12 @@
 /* =========================================================
-   Samer Top (سامر توب) S 1.5.0 — Frontend Application
+   Samer Top (سامر توب) S 1.6.1 — Frontend Application
    ========================================================= */
 
 (() => {
   'use strict';
 
-  const CLIENT_VERSION = 'S 1.5.0';
-  const CLIENT_BUILD_HASH = 's150-20261225-001';
+  const CLIENT_VERSION = 'S 1.6.1';
+  const CLIENT_BUILD_HASH = 's161-20261225-001';
   const WHATSAPP_URL = 'https://wa.me/9647519350835';
   const WHATSAPP_DISPLAY = '+96407519350835';
   const HISTORY_KEY = 'samer_top_session_history_v1';
