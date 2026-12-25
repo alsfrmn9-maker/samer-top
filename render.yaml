@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: samer-top
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: "3000"
+      - key: APP_VERSION
+        value: S 1.5.0
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: MAX_FILE_SIZE_MB
+        value: "500"
+      - key: MAX_CONCURRENT_JOBS
+        value: "1"
+      - key: FILE_TTL_MINUTES
+        value: "60"
+      - key: CLEANUP_INTERVAL_MINUTES
+        value: "10"
+      - key: FFMPEG_THREADS
+        value: "0"
+      - key: ENABLE_HW_ACCEL
+        value: "false"
