@@ -10,7 +10,7 @@ const CPU_COUNT = Math.max(1, os.cpus().length);
 const DEFAULT_THREADS = parseInt(process.env.FFMPEG_THREADS || '0', 10) > 0
   ? parseInt(process.env.FFMPEG_THREADS, 10)
   : CPU_COUNT;
-const ENABLE_HW_ACCEL = String(process.env.ENABLE_HW_ACCEL || 'true').toLowerCase() !== 'false';
+const ENABLE_HW_ACCEL = String(process.env.ENABLE_HW_ACCEL || 'false').toLowerCase() === 'true';
 
 const PRESETS = {
   fps60: {
@@ -267,12 +267,15 @@ function normalizeOptions(raw = {}) {
   };
 }
 
-function buildFilterChain(opts) {
+function buildFilterChain(opts, probe = null) {
   const filters = [`fps=${opts.fps}`];
   if (opts.tmix) {
     filters.push("tmix=frames=3:weights='1 2 1'");
   }
   filters.push(`unsharp=${opts.unsharp}`);
+  if (probe && ((probe.width && probe.width % 2 !== 0) || (probe.height && probe.height % 2 !== 0))) {
+    filters.push('scale=trunc(iw/2)*2:trunc(ih/2)*2');
+  }
   return filters.join(',');
 }
 
@@ -305,7 +308,7 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
   }
 
   // Filter chain
-  args.push('-vf', buildFilterChain(opts));
+  args.push('-vf', buildFilterChain(opts, probe));
 
   // Trim output duration safely (caps final output duration regardless of -itsscale)
   if (opts.trimEnabled && opts.trimDurationSec > 0) {
@@ -335,6 +338,7 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
   }
 
   args.push('-pix_fmt', 'yuv420p');
+  args.push('-max_muxing_queue_size', '1024');
   args.push('-threads', String(threads));
 
   // Audio handling

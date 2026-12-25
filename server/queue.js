@@ -308,10 +308,26 @@ class VideoJobQueue extends EventEmitter {
     if (['queued', 'probing', 'processing', 'finalizing'].includes(job.status)) {
       this.cancelJob(id);
     }
+    if (job.cleanupTimer) {
+      clearTimeout(job.cleanupTimer);
+      job.cleanupTimer = null;
+    }
     safeUnlink(job.inputPath);
     safeUnlink(job.outputPath);
     this.jobs.delete(id);
     return true;
+  }
+
+  scheduleCleanupAfterDownload(id, delayMs = 10 * 60 * 1000) {
+    const job = this.jobs.get(id);
+    if (!job || job.status !== 'completed') return;
+    if (job.cleanupTimer) return; // Already scheduled
+    job.cleanupTimer = setTimeout(() => {
+      safeUnlink(job.inputPath);
+      safeUnlink(job.outputPath);
+      this.jobs.delete(id);
+    }, Math.max(30 * 1000, delayMs));
+    job.cleanupTimer.unref?.();
   }
 
   cleanupExpired() {

@@ -28,12 +28,25 @@ for (const dir of [DATA_DIR, UPLOADS_DIR, OUTPUTS_DIR]) {
 
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
-const APP_VERSION = process.env.APP_VERSION || 'S 1.5.0';
-const MAX_FILE_SIZE_MB = Math.max(10, parseInt(process.env.MAX_FILE_SIZE_MB || '500', 10));
-const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+const APP_VERSION = process.env.APP_VERSION || 'S 1.6.1';
+const RAW_MAX_UPLOAD = process.env.MAX_UPLOAD_MB || process.env.MAX_FILE_SIZE_MB || '1024';
+const MAX_UPLOAD_MB = Math.max(10, parseInt(RAW_MAX_UPLOAD, 10) || 1024);
+const MAX_FILE_SIZE_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 const MAX_CONCURRENT_JOBS = Math.max(1, parseInt(process.env.MAX_CONCURRENT_JOBS || '1', 10));
 const FILE_TTL_MINUTES = Math.max(5, parseInt(process.env.FILE_TTL_MINUTES || '60', 10));
 const CLEANUP_INTERVAL_MINUTES = Math.max(2, parseInt(process.env.CLEANUP_INTERVAL_MINUTES || '10', 10));
+
+function formatMaxUploadLabel(mb) {
+  if (mb >= 1024 && mb % 1024 === 0) {
+    return `حتى ${mb / 1024}GB`;
+  }
+  if (mb >= 1024) {
+    return `حتى ${(mb / 1024).toFixed(1)}GB`;
+  }
+  return `حتى ${mb}MB`;
+}
+
+const MAX_UPLOAD_LABEL = formatMaxUploadLabel(MAX_UPLOAD_MB);
 
 const ALLOWED_EXTS = new Set(['.mp4', '.mov', '.mkv', '.webm', '.avi', '.m4v', '.ts', '.mts', '.wmv', '.flv', '.3gp']);
 
@@ -45,7 +58,7 @@ function readReleaseInfo() {
     return {
       appName: parsed.appName || 'سامر توب',
       latestVersion: parsed.latestVersion || APP_VERSION,
-      buildHash: parsed.buildHash || 's150-default',
+      buildHash: parsed.buildHash || 's161-default',
       notes: parsed.notes || '',
       releasedAt: parsed.releasedAt || new Date().toISOString(),
     };
@@ -53,7 +66,7 @@ function readReleaseInfo() {
     const fallback = {
       appName: 'سامر توب',
       latestVersion: APP_VERSION,
-      buildHash: `s150-${Date.now()}`,
+      buildHash: `s161-${Date.now()}`,
       notes: 'الإصدار الافتراضي لسامر توب',
       releasedAt: new Date().toISOString(),
     };
@@ -156,20 +169,29 @@ function verifyAdminToken(req) {
 
 app.get('/api/health', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  const qStats = queue.stats();
+  const queueLabel = qStats.active > 0 || qStats.waiting > 0
+    ? `${qStats.active} قيد المعالجة • ${qStats.waiting} انتظار`
+    : 'جاهز للرفع';
   res.json({
     ok: true,
-    server: 'online',
+    server: 'المدار نشط',
     appName: 'سامر توب',
     version: APP_VERSION,
     ffmpegReady: capabilities.ffmpegReady,
     ffprobeReady: capabilities.ffprobeReady,
+    ffmpegLabel: capabilities.ffmpegReady && capabilities.ffprobeReady ? 'المحرك جاهز' : 'المحرك غير جاهز',
     ffmpegVersion: capabilities.ffmpegVersion,
     cpuCount: capabilities.cpuCount,
     threads: capabilities.threads,
+    coresLabel: `نوى ${capabilities.threads}`,
     hwAccel: capabilities.hwAccel,
-    maxFileSizeMB: MAX_FILE_SIZE_MB,
+    maxUploadMB: MAX_UPLOAD_MB,
+    maxFileSizeMB: MAX_UPLOAD_MB,
+    maxUploadLabel: MAX_UPLOAD_LABEL,
     fileTtlMinutes: FILE_TTL_MINUTES,
-    queue: queue.stats(),
+    queue: qStats,
+    queueLabel,
     presets: Object.values(PRESETS).map((p) => ({
       id: p.id,
       label: p.label,
@@ -236,7 +258,7 @@ app.post('/api/jobs', (req, res) => {
   if (!capabilities.ffmpegReady || !capabilities.ffprobeReady) {
     return res.status(503).json({
       ok: false,
-      error: 'محرك FFmpeg غير جاهز على السيرفر حالياً. يرجى التحقق من التثبيت.',
+      error: 'المحرك غير جاهز على السيرفر حالياً. يرجى المحاولة بعد قليل.',
     });
   }
 
@@ -245,7 +267,7 @@ app.post('/api/jobs', (req, res) => {
       if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
         return res.status(413).json({
           ok: false,
-          error: `حجم الفيديو يتجاوز الحد المسموح (${MAX_FILE_SIZE_MB} ميجابايت). جرّب ضغط الملف أو تقليل مدته.`,
+          error: `حجم الفيديو يتجاوز الحد المسموح (${MAX_UPLOAD_LABEL}).`,
         });
       }
       if (err.message === 'INVALID_FILE_TYPE') {
@@ -374,9 +396,10 @@ app.delete('/api/jobs/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// Direct stream & download endpoint (supports HTTP Range for smooth seeking)
+// Direct stream & download endpoint (explicit Content-Length, Accept-Ranges, HTTP 206 resume & auto-cleanup)
 app.get('/api/files/:id', (req, res) => {
-  const fileInfo = queue.getOutputFile(req.params.id);
+  const jobId = req.params.id;
+  const fileInfo = queue.getOutputFile(jobId);
   if (!fileInfo) {
     return res.status(404).json({
       ok: false,
@@ -384,9 +407,19 @@ app.get('/api/files/:id', (req, res) => {
     });
   }
 
+  let stat;
+  try {
+    stat = fs.statSync(fileInfo.path);
+  } catch {
+    return res.status(404).json({ ok: false, error: 'الملف غير متوفر.' });
+  }
+
+  const fileSize = stat.size;
   const isDownload = req.query.download === '1' || req.query.download === 'true';
+
   res.setHeader('Content-Type', 'video/mp4');
   res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('X-Accel-Buffering', 'no');
   res.setHeader('Cache-Control', 'private, max-age=3600');
 
   if (isDownload) {
@@ -400,7 +433,66 @@ app.get('/api/files/:id', (req, res) => {
     res.setHeader('Content-Disposition', 'inline');
   }
 
-  res.sendFile(fileInfo.path);
+  const rangeHeader = req.headers.range;
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader).trim());
+    if (!match) {
+      res.setHeader('Content-Range', `bytes */${fileSize}`);
+      return res.status(416).end();
+    }
+
+    let start = match[1] ? parseInt(match[1], 10) : 0;
+    let end = match[2] ? parseInt(match[2], 10) : fileSize - 1;
+
+    if (!match[1] && match[2]) {
+      const suffix = parseInt(match[2], 10);
+      start = Math.max(0, fileSize - suffix);
+      end = fileSize - 1;
+    }
+
+    if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= fileSize) {
+      res.setHeader('Content-Range', `bytes */${fileSize}`);
+      return res.status(416).end();
+    }
+
+    end = Math.min(end, fileSize - 1);
+    const chunkSize = end - start + 1;
+
+    res.status(206);
+    res.setHeader('Content-Range', `bytes ${start}-${end}/${fileSize}`);
+    res.setHeader('Content-Length', String(chunkSize));
+
+    const stream = fs.createReadStream(fileInfo.path, { start, end });
+    stream.on('error', () => {
+      if (!res.headersSent) res.status(500).end();
+    });
+    res.on('close', () => stream.destroy());
+    res.on('finish', () => {
+      if (isDownload && end >= fileSize - 1) {
+        queue.scheduleCleanupAfterDownload(jobId);
+      }
+    });
+    return stream.pipe(res);
+  }
+
+  res.status(200);
+  res.setHeader('Content-Length', String(fileSize));
+
+  if (req.method === 'HEAD') {
+    return res.end();
+  }
+
+  const stream = fs.createReadStream(fileInfo.path);
+  stream.on('error', () => {
+    if (!res.headersSent) res.status(500).end();
+  });
+  res.on('close', () => stream.destroy());
+  res.on('finish', () => {
+    if (isDownload) {
+      queue.scheduleCleanupAfterDownload(jobId);
+    }
+  });
+  stream.pipe(res);
 });
 
 // Never cache service worker or HTML shell
@@ -445,16 +537,16 @@ async function bootstrap() {
     console.log('===============================================');
     console.log(`  سامر توب (Samer Top) — ${release.latestVersion}`);
     console.log(`  URL: http://localhost:${PORT}`);
+    console.log(`  Status: المدار نشط | ${capabilities.ffmpegReady ? 'المحرك جاهز' : 'المحرك غير جاهز'}`);
     console.log(`  FFmpeg: ${capabilities.ffmpegReady ? capabilities.ffmpegVersion : 'NOT READY'}`);
-    console.log(`  FFprobe: ${capabilities.ffprobeReady ? capabilities.ffprobeVersion : 'NOT READY'}`);
-    console.log(`  Encoder: ${capabilities.hwAccel.label} | Threads: ${capabilities.threads}`);
-    console.log(`  Max Upload: ${MAX_FILE_SIZE_MB}MB | Queue Max: ${MAX_CONCURRENT_JOBS}`);
+    console.log(`  Encoder: ${capabilities.hwAccel.label} | نوى ${capabilities.threads}`);
+    console.log(`  Upload Limit: ${MAX_UPLOAD_LABEL} (${MAX_UPLOAD_MB}MB) | Queue Max: ${MAX_CONCURRENT_JOBS}`);
     console.log('===============================================');
   });
 
-  // Increase timeouts for large video uploads
-  server.requestTimeout = 30 * 60 * 1000;
-  server.headersTimeout = 31 * 60 * 1000;
+  // Increase timeouts for large video uploads (up to 1GB)
+  server.requestTimeout = 45 * 60 * 1000;
+  server.headersTimeout = 46 * 60 * 1000;
   server.keepAliveTimeout = 65 * 1000;
 }
 
