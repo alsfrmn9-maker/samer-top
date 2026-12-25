@@ -5,10 +5,10 @@ const CACHE_NAME = `${CACHE_PREFIX}s161-20261225-001`;
 const STATIC_ASSETS = [
   '/styles.css',
   '/app.js',
-  '/assets/hero.jpg',
-  '/assets/preset60.jpg',
-  '/assets/preset120.jpg',
-  '/assets/preset_blend.jpg',
+  '/assets/hero.jpg?v=s161-20261225-001',
+  '/assets/preset60.jpg?v=s161-20261225-001',
+  '/assets/preset120.jpg?v=s161-20261225-001',
+  '/assets/preset_blend.jpg?v=s161-20261225-001',
 ];
 
 self.addEventListener('install', (event) => {
