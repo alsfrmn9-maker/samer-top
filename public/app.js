@@ -377,9 +377,11 @@
       const data = await res.json().catch(() => null);
       if (data) {
         renderCreditsStatus(data);
-        if (data.charged && data.deductedFrom === 'credits') {
+        // The server has usually charged already (alreadyConsumed)
+        const settled = data.charged || data.alreadyConsumed;
+        if (settled && data.deductedFrom === 'credits') {
           showToast(`تم خصم ${data.deductedPoints} نقاط من رصيدك.`, 'info', 4000);
-        } else if (data.charged && data.deductedFrom === 'free') {
+        } else if (settled && data.deductedFrom === 'free') {
           showToast(`تم استخدام محاولة مجانية (المتبقي: ${data.freeRemaining}).`, 'info', 4000);
         }
       }

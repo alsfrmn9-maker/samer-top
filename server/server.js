@@ -19,7 +19,8 @@ const { CreditsStore, getClientIp } = require('./credits');
 const ROOT_DIR = path.resolve(__dirname, '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
 const DATA_DIR = path.join(ROOT_DIR, 'data');
-const RELEASE_FILE = path.join(DATA_DIR, 'release.json');
+// Ships with the image: a volume mounted on data/ must not hide or override it
+const RELEASE_FILE = path.join(__dirname, 'release.json');
 const CREDITS_STORE_FILE = process.env.CREDITS_STORE_PATH
   ? path.resolve(process.env.CREDITS_STORE_PATH)
   : path.join(DATA_DIR, 'credits-store.json');
@@ -109,8 +110,16 @@ const queue = new VideoJobQueue({
   getCapabilities: () => capabilities,
   onJobStatus: (snapshot) => {
     credits.recordJobStatus(snapshot);
+    // The server charges on success, whether or not the browser is still open
+    if (snapshot.status === 'completed' && snapshot.ownerId) {
+      const charge = credits.consumeForJob(snapshot.ownerId, snapshot.id, snapshot);
+      if (!charge.ok) console.error(`[credits] charge failed for job ${snapshot.id}: ${charge.error}`);
+    }
   },
 });
+
+// Uploads still being received, per user: they already hold part of the quota
+const uploadsInFlight = new Map();
 
 // Automatic background cleanup of expired files & stale rate-limit windows
 setInterval(() => {
@@ -435,6 +444,24 @@ app.post('/api/jobs', (req, res) => {
       creditsStatus: quota.status,
     });
   }
+
+  // Unfinished uploads and jobs are not charged yet, so count them against the balance
+  const { credits: balance, costPerJob, freeRemaining } = quota.status;
+  const affordable = Math.floor(balance / costPerJob) + freeRemaining;
+  const uploading = uploadsInFlight.get(userId) || 0;
+  if (uploading + queue.countUnfinished(userId) >= affordable) {
+    return res.status(402).json({
+      ok: false,
+      error: 'رصيدك المتبقي محجوز لعمليات قيد التنفيذ. انتظر اكتمالها أو فعّل كود اشتراك.',
+      creditsStatus: quota.status,
+    });
+  }
+  uploadsInFlight.set(userId, uploading + 1);
+  res.once('close', () => {
+    const left = uploadsInFlight.get(userId) - 1;
+    if (left > 0) uploadsInFlight.set(userId, left);
+    else uploadsInFlight.delete(userId);
+  });
 
   upload.single('video')(req, res, (err) => {
     if (err) {

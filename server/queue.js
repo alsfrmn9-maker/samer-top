@@ -92,6 +92,11 @@ class VideoJobQueue extends EventEmitter {
     return this.publicSnapshot(job);
   }
 
+  countUnfinished(ownerId) {
+    const done = ['completed', 'failed', 'cancelled'];
+    return [...this.jobs.values()].filter((j) => j.ownerId === ownerId && !done.includes(j.status)).length;
+  }
+
   getJob(id) {
     const job = this.jobs.get(id);
     return job ? this.publicSnapshot(job) : null;
