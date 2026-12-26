@@ -169,6 +169,11 @@ app.use((_req, res, next) => {
   next();
 });
 
+// Static assets if present
+if (fs.existsSync(PUBLIC_DIR)) {
+  app.use(express.static(PUBLIC_DIR));
+}
+
 // Helper: extract admin token safely
 function verifyAdminToken(req) {
   const expected = process.env.ADMIN_TOKEN;
@@ -268,14 +273,13 @@ app.post('/api/admin/release', (req, res) => {
   try {
     writeReleaseInfo(updated);
     res.json({ ok: true, release: updated });
-  } catch (err) {
+  } catch {
     res.status(500).json({ ok: false, error: 'تعذر حفظ بيانات الإصدار الجديد.' });
   }
 });
 
 // ---------- Credits & Activation Codes API ----------
 
-// Get current session credits, free daily attempts, subscription state & next Baghdad 03:00 reset
 app.get('/api/credits/status', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const userId = credits.resolveSession(req, res);
@@ -283,7 +287,6 @@ app.get('/api/credits/status', (req, res) => {
   res.json({ ok: true, ...status });
 });
 
-// Redeem an activation code and bind points atomically to the user's session
 app.post('/api/credits/redeem', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const userId = credits.resolveSession(req, res);
@@ -293,7 +296,6 @@ app.post('/api/credits/redeem', (req, res) => {
   res.status(httpStatus).json(payload);
 });
 
-// Atomically deduct 3 points (or 1 free daily attempt for regular users) ONLY after job succeeds
 app.post('/api/credits/consume', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const userId = credits.resolveSession(req, res);
@@ -304,7 +306,6 @@ app.post('/api/credits/consume', (req, res) => {
   res.status(httpStatus).json(payload);
 });
 
-// Admin: inspect/list all activation codes (protected by ADMIN_TOKEN)
 app.get('/api/admin/codes', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!verifyAdminToken(req)) {
@@ -318,7 +319,6 @@ app.get('/api/admin/codes', (req, res) => {
   res.json({ ok: true, ...data });
 });
 
-// Admin: inspect a single activation code by id, hash, or plaintext code
 app.get('/api/admin/codes/:identifier', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!verifyAdminToken(req)) {
@@ -334,7 +334,6 @@ app.get('/api/admin/codes/:identifier', (req, res) => {
   res.json({ ok: true, code: entry });
 });
 
-// Admin: add one or multiple activation codes (stored hashed)
 app.post('/api/admin/codes', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!verifyAdminToken(req)) {
@@ -386,7 +385,6 @@ app.post('/api/admin/codes', (req, res) => {
   });
 });
 
-// Admin: disable a code via POST body ({ code } or { id })
 app.post('/api/admin/codes/disable', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!verifyAdminToken(req)) {
@@ -406,7 +404,6 @@ app.post('/api/admin/codes/disable', (req, res) => {
   res.json({ ok: true, code: updated });
 });
 
-// Admin: enable or disable a specific activation code
 app.patch('/api/admin/codes/:identifier', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   if (!verifyAdminToken(req)) {
@@ -434,7 +431,6 @@ app.post('/api/jobs', (req, res) => {
     });
   }
 
-  // Resolve user session & check quota BEFORE accepting large upload (never deducts until completion)
   const userId = credits.resolveSession(req, res);
   const quota = credits.canStartJob(userId);
   if (!quota.allowed) {
@@ -445,7 +441,6 @@ app.post('/api/jobs', (req, res) => {
     });
   }
 
-  // Unfinished uploads and jobs are not charged yet, so count them against the balance
   const { credits: balance, costPerJob, freeRemaining } = quota.status;
   const affordable = Math.floor(balance / costPerJob) + freeRemaining;
   const uploading = uploadsInFlight.get(userId) || 0;
@@ -457,13 +452,18 @@ app.post('/api/jobs', (req, res) => {
     });
   }
   uploadsInFlight.set(userId, uploading + 1);
-  res.once('close', () => {
-    const left = uploadsInFlight.get(userId) - 1;
+  let uploadSlotReleased = false;
+  const releaseUploadSlot = () => {
+    if (uploadSlotReleased) return;
+    uploadSlotReleased = true;
+    const left = (uploadsInFlight.get(userId) || 1) - 1;
     if (left > 0) uploadsInFlight.set(userId, left);
     else uploadsInFlight.delete(userId);
-  });
+  };
+  res.once('close', releaseUploadSlot);
 
   upload.single('video')(req, res, (err) => {
+    releaseUploadSlot();
     if (err) {
       if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
         return res.status(413).json({
@@ -598,7 +598,7 @@ app.delete('/api/jobs/:id', (req, res) => {
   res.json({ ok: true });
 });
 
-// Direct stream & download endpoint (explicit Content-Length, Accept-Ranges, HTTP 206 resume & auto-cleanup)
+// Direct stream & download endpoint (explicit Content-Length, Accept-Ranges, HTTP 206 resume)
 app.get('/api/files/:id', (req, res) => {
   const jobId = req.params.id;
   const fileInfo = queue.getOutputFile(jobId);
@@ -617,143 +617,71 @@ app.get('/api/files/:id', (req, res) => {
   }
 
   const fileSize = stat.size;
-  const isDownload = req.query.download === '1' || req.query.download === 'true';
+  const isDownload = String(req.query.download || '') === '1';
+  const safeName = String(fileInfo.downloadName || `${jobId}.mp4`).replace(/["\r\n]/g, '_');
 
-  res.setHeader('Content-Type', 'video/mp4');
   res.setHeader('Accept-Ranges', 'bytes');
-  res.setHeader('X-Accel-Buffering', 'no');
-  res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.setHeader('Content-Type', 'video/mp4');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader(
+    'Content-Disposition',
+    `${isDownload ? 'attachment' : 'inline'}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`
+  );
 
-  if (isDownload) {
-    const asciiFallback = fileInfo.downloadName.replace(/[^\x20-\x7E]/g, '_') || 'samer_top.mp4';
-    const encoded = encodeURIComponent(fileInfo.downloadName);
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encoded}`
-    );
-  } else {
-    res.setHeader('Content-Disposition', 'inline');
-  }
-
-  const rangeHeader = req.headers.range;
-  if (rangeHeader) {
-    const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader).trim());
+  const range = req.headers.range;
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
     if (!match) {
-      res.setHeader('Content-Range', `bytes */${fileSize}`);
-      return res.status(416).end();
+      res.status(416).setHeader('Content-Range', `bytes */${fileSize}`);
+      return res.end();
+    }
+    const start = match[1] ? parseInt(match[1], 10) : 0;
+    const end = match[2] ? parseInt(match[2], 10) : fileSize - 1;
+
+    if (Number.isNaN(start) || Number.isNaN(end) || start > end || end >= fileSize) {
+      res.status(416).setHeader('Content-Range', `bytes */${fileSize}`);
+      return res.end();
     }
 
-    let start = match[1] ? parseInt(match[1], 10) : 0;
-    let end = match[2] ? parseInt(match[2], 10) : fileSize - 1;
-
-    if (!match[1] && match[2]) {
-      const suffix = parseInt(match[2], 10);
-      start = Math.max(0, fileSize - suffix);
-      end = fileSize - 1;
-    }
-
-    if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= fileSize) {
-      res.setHeader('Content-Range', `bytes */${fileSize}`);
-      return res.status(416).end();
-    }
-
-    end = Math.min(end, fileSize - 1);
     const chunkSize = end - start + 1;
-
     res.status(206);
     res.setHeader('Content-Range', `bytes ${start}-${end}/${fileSize}`);
-    res.setHeader('Content-Length', String(chunkSize));
+    res.setHeader('Content-Length', chunkSize);
 
     const stream = fs.createReadStream(fileInfo.path, { start, end });
     stream.on('error', () => {
       if (!res.headersSent) res.status(500).end();
-    });
-    res.on('close', () => stream.destroy());
-    res.on('finish', () => {
-      if (isDownload && end >= fileSize - 1) {
-        queue.scheduleCleanupAfterDownload(jobId);
-      }
+      else res.destroy();
     });
     return stream.pipe(res);
   }
 
   res.status(200);
-  res.setHeader('Content-Length', String(fileSize));
-
-  if (req.method === 'HEAD') {
-    return res.end();
-  }
-
+  res.setHeader('Content-Length', fileSize);
   const stream = fs.createReadStream(fileInfo.path);
   stream.on('error', () => {
     if (!res.headersSent) res.status(500).end();
-  });
-  res.on('close', () => stream.destroy());
-  res.on('finish', () => {
-    if (isDownload) {
-      queue.scheduleCleanupAfterDownload(jobId);
-    }
+    else res.destroy();
   });
   stream.pipe(res);
 });
 
-// Never cache service worker or HTML shell
-app.get('/sw.js', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  res.sendFile(path.join(PUBLIC_DIR, 'sw.js'));
-});
-
-// Static assets
-app.use(express.static(PUBLIC_DIR, {
-  etag: true,
-  setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
-      res.setHeader('Cache-Control', 'public, max-age=86400');
-    } else {
-      res.setHeader('Cache-Control', 'public, max-age=300');
-    }
-  },
-}));
-
-// SPA fallback
-app.get('*', (req, res) => {
-  if (req.path.startsWith('/api/')) {
-    return res.status(404).json({ ok: false, error: 'المسار غير موجود.' });
-  }
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-  res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
-});
-
-// Global error fallback
+// Global error handler
 app.use((err, _req, res, _next) => {
-  console.error('[server error]', err?.message || err);
+  console.error('[server] unhandled error:', err);
+  if (res.headersSent) return;
   res.status(500).json({ ok: false, error: 'حدث خطأ داخلي في السيرفر.' });
 });
 
-async function bootstrap() {
-  const startupCleaned = queue.cleanupExpired({ aggressive: true });
-  credits.pruneOldData();
-  capabilities = await detectCapabilities();
-  const codeSummary = credits.listCodes().summary;
-  const server = app.listen(PORT, HOST, () => {
-    const release = readReleaseInfo();
-    console.log('===============================================');
-    console.log(`  سامر توب (Samer Top) — ${release.latestVersion}`);
-    console.log(`  URL: http://localhost:${PORT}`);
-    console.log(`  Status: المدار نشط | ${capabilities.ffmpegReady ? 'المحرك جاهز' : 'المحرك غير جاهز'}`);
-    console.log(`  FFmpeg: ${capabilities.ffmpegReady ? capabilities.ffmpegVersion : 'NOT READY'}`);
-    console.log(`  Encoder: ${capabilities.hwAccel.label} | نوى ${capabilities.threads}`);
-    console.log(`  Upload Limit: ${MAX_UPLOAD_LABEL} (${MAX_UPLOAD_MB}MB) | Queue Max: ${MAX_CONCURRENT_JOBS}`);
-    console.log(`  Credits Store: ${codeSummary.available}/${codeSummary.total} available | Startup Cleanup: ${startupCleaned}`);
-    console.log('===============================================');
+// Startup
+(async () => {
+  try {
+    capabilities = await detectCapabilities();
+  } catch (err) {
+    console.error('[startup] detectCapabilities failed:', err);
+  }
+
+  app.listen(PORT, HOST, () => {
+    console.log(`[server] listening on http://${HOST}:${PORT} (${APP_VERSION})`);
   });
-
-  // Increase timeouts for large video uploads (up to 1GB)
-  server.requestTimeout = 45 * 60 * 1000;
-  server.headersTimeout = 46 * 60 * 1000;
-  server.keepAliveTimeout = 65 * 1000;
-}
-
-bootstrap();
+})();
