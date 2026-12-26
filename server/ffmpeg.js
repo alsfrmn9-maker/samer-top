@@ -180,7 +180,7 @@ async function probeVideo(filePath) {
   let stdout;
   try {
     ({ stdout } = await runExecFile(FFPROBE_BIN, args, 20000));
-  } catch (err) {
+  } catch {
     throw new Error('تعذر فحص ملف الفيديو عبر ffprobe. تأكد من أن الملف غير تالف وبصيغة فيديو صالحة.');
   }
 
@@ -230,22 +230,35 @@ function clampNumber(value, min, max, fallback) {
   return Math.min(max, Math.max(min, num));
 }
 
+function parseBool(value, fallback = false) {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (typeof value === 'boolean') return value;
+  const normalized = String(value).trim().toLowerCase();
+  if (['true', '1', 'yes', 'on'].includes(normalized)) return true;
+  if (['false', '0', 'no', 'off'].includes(normalized)) return false;
+  return fallback;
+}
+
 function normalizeOptions(raw = {}) {
   const presetKey = Object.prototype.hasOwnProperty.call(PRESETS, raw.preset) ? raw.preset : 'fps60';
   const preset = PRESETS[presetKey];
 
   const crf = Math.round(clampNumber(raw.crf, 14, 34, preset.crf));
   const itsscale = clampNumber(raw.itsscale, 0.5, 4, preset.itsscale);
-  const faststart = raw.faststart === undefined ? true : Boolean(raw.faststart && raw.faststart !== 'false');
-  const useTmix = raw.tmix === undefined ? preset.tmix : Boolean(raw.tmix && raw.tmix !== 'false');
+  const faststart = parseBool(raw.faststart, true);
+  const useTmix = parseBool(raw.tmix, preset.tmix);
 
   const audioMode = ['keep', 'mute', 'offset'].includes(raw.audioMode) ? raw.audioMode : 'keep';
   const audioOffsetSec = clampNumber(raw.audioOffsetSec, -10, 10, 0);
 
-  const trimEnabled = Boolean(raw.trimEnabled && raw.trimEnabled !== 'false');
+  const trimEnabled = parseBool(raw.trimEnabled, false);
   const trimStartSec = trimEnabled ? clampNumber(raw.trimStartSec, 0, 86400, 0) : 0;
-  const trimDurationSec = trimEnabled && raw.trimDurationSec !== '' && raw.trimDurationSec !== undefined
-    ? clampNumber(raw.trimDurationSec, 0.5, 3600, 10)
+
+  // إزالة القيد الافتراضي (10 ثوانٍ) بحيث لا يتم قص الفيديو إلا إذا أُرسلت مدة صريحة أكبر من 0
+  const hasExplicitDuration = raw.trimDurationSec !== '' && raw.trimDurationSec !== undefined && raw.trimDurationSec !== null;
+  const parsedDuration = hasExplicitDuration ? Number(raw.trimDurationSec) : 0;
+  const trimDurationSec = trimEnabled && Number.isFinite(parsedDuration) && parsedDuration > 0
+    ? clampNumber(parsedDuration, 0.5, 86400, 0)
     : 0;
 
   return {
@@ -288,7 +301,6 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
 
   const filterThreads = Math.max(1, Math.min(threads, 4));
 
-  // Primary input (video + optionally audio)
   args.push('-thread_queue_size', '512');
   if (opts.trimEnabled && opts.trimStartSec > 0) {
     args.push('-ss', String(opts.trimStartSec));
@@ -298,7 +310,6 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
   }
   args.push('-i', inputPath);
 
-  // Secondary input solely for safe audio -itsoffset without shifting video timestamps
   if (useOffsetInput) {
     args.push('-thread_queue_size', '512');
     if (opts.trimEnabled && opts.trimStartSec > 0) {
@@ -312,16 +323,13 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
     args.push('-map', '0:v:0', '-map', '1:a:0?');
   }
 
-  // Filter chain with safe parallel filter threads
   args.push('-filter_threads', String(filterThreads));
   args.push('-vf', buildFilterChain(opts, probe));
 
-  // Trim output duration safely (caps final output duration regardless of -itsscale)
   if (opts.trimEnabled && opts.trimDurationSec > 0) {
     args.push('-t', String(opts.trimDurationSec));
   }
 
-  // Video encoder
   if (encoder === 'h264_nvenc') {
     args.push('-c:v', 'h264_nvenc', '-preset', 'p4', '-cq', String(opts.crf), '-g', String(opts.gop));
   } else if (encoder === 'h264_qsv') {
@@ -332,7 +340,6 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
     args.push('-c:v', 'libx264', '-preset', opts.x264Preset, '-crf', String(opts.crf), '-g', String(opts.gop));
   }
 
-  // Color space & web compatibility
   args.push(
     '-color_primaries', 'bt709',
     '-color_trc', 'bt709',
@@ -347,7 +354,6 @@ function buildFfmpegArgs({ inputPath, outputPath, opts, probe, encoder = 'libx26
   args.push('-max_muxing_queue_size', '1024');
   args.push('-threads', String(threads));
 
-  // Audio handling
   if (!hasAudio || opts.audioMode === 'mute') {
     args.push('-an');
   } else {
@@ -433,7 +439,7 @@ function translateFfmpegError(stderrText = '') {
     return 'مساحة التخزين على السيرفر ممتلئة مؤقتاً. حاول لاحقاً أو تواصل مع الدعم.';
   }
   if (text.includes('out of memory') || text.includes('cannot allocate memory')) {
-    return 'ذاكرة السيرفر غير كافية لمعالجة هذا الفيديو بهذه الإعدادات. جرّب القص السريع (10 ثوانٍ) أو خيار 60 فريم.';
+    return 'ذاكرة السيرفر غير كافية لمعالجة هذا الفيديو بهذه الإعدادات. جرّب القص المخصص أو خيار 60 فريم.';
   }
   if (text.includes('conversion failed')) {
     return 'فشل تحويل الفيديو بسبب إعدادات أو ترميز غير متوافق. جرّب وضع 60 فريم أو كتم الصوت.';
